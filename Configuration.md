@@ -22,7 +22,7 @@ Backend settings use the `BLABS_` prefix. Defaults below reflect `backend/src/co
 | `BLABS_KUBE_NODE_SELECTOR_VALUE` | `` | Node selector value (pinning). |
 | `BLABS_KUBE_USE_KVM` | `true` | Enable `/dev/kvm` passthrough. |
 | `BLABS_KUBE_SPICE_EMBED_CONFIGMAP` | `spice-embed` | ConfigMap providing `spice-embed.html`. |
-| `BLABS_KUBE_NODE_EXTERNAL_HOST` | `203.0.113.10` | Host/IP for console URLs. |
+| `BLABS_KUBE_NODE_EXTERNAL_HOST` | `<node-external-host>` | Host/IP for console URLs. |
 
 ## Frontend settings (env vars)
 | Variable | Default | Notes |

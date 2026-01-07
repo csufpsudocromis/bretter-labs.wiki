@@ -29,6 +29,21 @@ Backend settings use the `BLABS_` prefix. Defaults below reflect `backend/src/co
 | --- | --- | --- |
 | `VITE_API_BASE` | `http://127.0.0.1:8000` | API base URL for the UI. |
 
+## Setup script variables
+The Kubernetes setup script (`scripts/setup.sh`) supports these env vars:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `PUSH_IMAGES` | `0` | Build and push backend/frontend images when set to `1`. |
+| `CREATE_PULL_SECRET` | `0` | Create `ghcr-creds` when set to `1`. |
+| `BACKEND_IMAGE` | `ghcr.io/csufpsudocromis/bretter-backend:latest` | Backend image tag to deploy. |
+| `FRONTEND_IMAGE` | `ghcr.io/csufpsudocromis/bretter-frontend:latest` | Frontend image tag to deploy. |
+| `NAMESPACE` | `labs` | Kubernetes namespace to deploy into. |
+| `KUBECONFIG` | unset | kubeconfig path; if unset, uses default. |
+| `APPLY_GOLDEN_PVC` | `0` | Apply `deploy/golden-pvc.yaml` when set to `1`. |
+| `GHCR_USERNAME` | unset | GHCR username (required if `PUSH_IMAGES=1` or `CREATE_PULL_SECRET=1`). |
+| `GHCR_TOKEN` | unset | GHCR token (required if `PUSH_IMAGES=1` or `CREATE_PULL_SECRET=1`). |
+
 ## Template settings
 - Each template can override `idle_timeout_minutes` in the Admin UI.
 - Per-template idle timeout is passed into the SPICE console via query string.

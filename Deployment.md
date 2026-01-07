@@ -27,7 +27,7 @@ It includes:
 
 ## Secrets
 - Image pull secret: `ghcr-creds` (namespace `labs`)
-  - Required for GHCR pulls.
+  - Required only if images are private (GHCR or other private registry).
 
 ## SPICE console
 - The SPICE embed HTML is served via the runner container.
@@ -38,6 +38,12 @@ It includes:
 - Frontend currently has no nodeSelector (schedules to any ready node).
 
 ## Apply
+Recommended:
+```bash
+./scripts/setup.sh
+```
+
+Manual apply:
 ```bash
 kubectl apply -f deploy/app.yaml
 ```

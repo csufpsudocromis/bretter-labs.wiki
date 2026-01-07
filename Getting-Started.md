@@ -23,20 +23,22 @@ npm run dev -- --host --port 5173
 ```
 
 ## Quickstart (Kubernetes)
-1) Build and push images (edit tags as needed):
+1) Run the setup script (auto-installs prerequisites on Ubuntu/Debian):
 ```bash
-podman build -t ghcr.io/csufpsudocromis/bretter-backend:latest -f backend/Dockerfile .
-podman push ghcr.io/csufpsudocromis/bretter-backend:latest
-podman build -t ghcr.io/csufpsudocromis/bretter-frontend:latest -f frontend-vite/Dockerfile .
-podman push ghcr.io/csufpsudocromis/bretter-frontend:latest
+./scripts/setup.sh
 ```
 
-2) Apply manifests:
-```bash
-kubectl apply -f deploy/app.yaml
-```
+Optional flags:
+- `PUSH_IMAGES=1` to build/push images (requires GHCR credentials).
+- `CREATE_PULL_SECRET=1` to create `ghcr-creds` for private image pulls.
+- `BACKEND_IMAGE` / `FRONTEND_IMAGE` to override image tags.
+- `NAMESPACE` to override the namespace (default `labs`).
+- `KUBECONFIG` to point at a specific kubeconfig.
+- `APPLY_GOLDEN_PVC=1` to apply `deploy/golden-pvc.yaml`.
 
-3) Open the UI and log in:
+If you use prebuilt public images, you can skip GHCR entirely (leave `PUSH_IMAGES=0` and `CREATE_PULL_SECRET=0`).
+
+2) Open the UI and log in:
 - UI NodePort: `http://<node-ip>:30073`
 - API NodePort: `http://<node-ip>:30080`
 - Default admin: `admin` / `admin` (forced change on first login)

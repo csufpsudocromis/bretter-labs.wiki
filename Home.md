@@ -4,6 +4,7 @@ Welcome to the Bretter Labs wiki. This space contains setup, deployment, configu
 
 ## Quick links
 - [Getting Started](Getting-Started)
+- [Setup Script](Setup-Script)
 - [Deployment](Deployment)
 - [Configuration](Configuration)
 - [Usage](Usage)

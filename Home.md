@@ -1,18 +1,43 @@
 # Bretter Labs Wiki
 
-Welcome to the Bretter Labs wiki. This space contains setup, deployment, configuration, and operational notes for running the lab VM platform.
+Bretter Labs is a Kubernetes-native virtual lab platform for Windows/Linux VM workloads.
+This wiki is the detailed technical reference for operators, admins, and contributors.
 
-## Quick links
+Repository:
+
+- https://github.com/csufpsudocromis/bretter-labs
+
+## Documentation map
+
 - [Getting Started](Getting-Started)
-- [Setup Script](Setup-Script)
 - [Deployment](Deployment)
+- [Setup Script](Setup-Script)
+- [Setup Environment Reference](Setup-Environment-Reference)
 - [Configuration](Configuration)
-- [Usage](Usage)
-- [Troubleshooting](Troubleshooting)
 - [Architecture](Architecture)
+- [VM Lifecycle and Status](VM-Lifecycle-and-Status)
+- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
+- [Monitoring and Alerts](Monitoring-and-Alerts)
+- [Usage](Usage)
+- [Operations Runbook](Operations-Runbook)
+- [Troubleshooting](Troubleshooting)
 
-## What this project does
-Bretter Labs is a FastAPI + React (Vite) app for managing Windows/Linux lab VMs on Kubernetes. Admins upload images, define templates, manage users, and monitor cluster resources. Users launch labs from templates and connect via browser SPICE.
+## Scope of this wiki
 
-## Repo
-- GitHub: https://github.com/csufpsudocromis/bretter-labs
+This wiki focuses on:
+
+- production-style Kubernetes deployment and operations
+- setup automation behavior (`scripts/setup.sh`)
+- runtime configuration (`BLABS_*` and setup-time env vars)
+- VM lifecycle, status stages, and scheduling behavior
+- storage, image upload/import/clone workflows
+- monitoring, cleanup, and alerting paths
+
+## Recommended reading order
+
+1. [Getting Started](Getting-Started)
+2. [Deployment](Deployment)
+3. [Setup Script](Setup-Script)
+4. [Configuration](Configuration)
+5. [Operations Runbook](Operations-Runbook)
+6. [Troubleshooting](Troubleshooting)

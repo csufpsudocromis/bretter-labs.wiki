@@ -1,30 +1,85 @@
 # Usage
 
-## Admin flow
-1) Log in as an admin user.
-2) Upload VM images (VHD/QCOW/QCOW2/VDI).
-3) Create templates with CPU/RAM, OS type, idle timeout, and enable/disable state.
-4) Manage users, templates, images, and running pods.
-5) Monitor cluster resources from the Admin dashboard.
+## Admin usage
 
-## User flow
-1) Log in.
-2) Start a lab from an enabled template.
-3) Click **Connect** to open the SPICE console in a new tab.
-4) End or delete labs when finished.
+### 1) Upload images
 
-## Idle timeout behavior
-- In the main UI, an inactivity prompt appears after the configured idle timeout.
-- In the SPICE console tab, a similar prompt appears; if it reaches zero, the session is timed out and the VM is deleted.
-- If you remain active, click **Yes, continue** to reset the timer.
+Admin -> Images:
 
-## API usage
-Authentication uses bearer tokens in `Authorization: Bearer <token>`.
+- upload source VM disk
+- monitor upload/finalize/import stages
+- confirm image is ready for template use
 
-Common endpoints:
+### 2) Create templates
+
+Admin -> Templates:
+
+- choose image + OS type
+- set CPU, RAM, idle timeout
+- set pool min/max availability
+- set enable/disable state
+
+### 3) Runtime/storage tuning
+
+Admin -> Settings (runtime/storage/appearance):
+
+- tune clone storage class, runtime scheduling defaults, and UI branding
+
+### 4) Observe health
+
+Admin -> Resources / Alerts and Errors:
+
+- inspect node/pod/storage pressure indicators
+- review active alerts and rolling error logs
+
+## User usage
+
+### Start a lab
+
+User -> Available Virtual Labs -> Start Lab.
+
+Status transitions are surfaced in user UI (for example pending/building/starting/running).
+
+### Connect
+
+Connect button enables when lab is in running stage.
+
+### Stop/delete
+
+- stop preserves record state as stopped/completed
+- delete removes runtime resources and record
+
+## Idle behavior
+
+- UI prompts user when inactivity exceeds configured threshold
+- unattended sessions can be auto-stopped/deleted depending on template and runtime rules
+
+## API endpoints (high-value)
+
+Auth:
+
 - `POST /auth/login`
+
+User:
+
 - `GET /user/templates`
 - `POST /user/templates/{template_id}/start`
 - `GET /user/pods`
 - `POST /user/pods/{instance_id}/stop`
+- `POST /user/pods/{instance_id}/start`
 - `DELETE /user/pods/{instance_id}`
+
+Admin (representative):
+
+- users/templates/images/settings/resources/alerts-errors routes under `/admin/*`
+
+## Access model
+
+- bearer token auth for API calls
+- admin routes require admin role
+
+## Recommended operational pattern
+
+- keep template catalog small and curated
+- pre-stage warm pools for frequently launched templates
+- monitor storage pressure and pending reasons during peak usage

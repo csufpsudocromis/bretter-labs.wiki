@@ -1,46 +1,77 @@
 # Getting Started
 
+This page gives the fastest path to a working Bretter Labs cluster deployment.
+
 ## Prerequisites
-- Python 3.11+ with venv/pip (backend)
-- Node.js 18+ with npm (frontend)
-- kubectl (for Kubernetes deployments)
-- docker or podman (optional, for image builds)
 
-## Local development
-Backend:
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r backend/requirements.txt
-uvicorn backend.src.main:app --host 0.0.0.0 --port 8000
-```
+Minimum:
 
-Frontend:
-```bash
-cd frontend-vite
-npm install
-npm run dev -- --host --port 5173
-```
+- Kubernetes cluster access (`kubectl get nodes` works)
+- Linux host with Bash to run setup (Ubuntu/Debian recommended)
+- outbound access to required registries and manifests
 
-## Quickstart (Kubernetes)
-1) Run the setup script (auto-installs prerequisites on Ubuntu/Debian):
+Recommended host tooling:
+
+- `kubectl`
+- `python3`
+- `git`
+- `podman` (setup can install when needed)
+
+## Quick deploy
+
 ```bash
+git clone https://github.com/csufpsudocromis/bretter-labs.git
+cd bretter-labs
 ./scripts/setup.sh
 ```
 
-Optional flags:
-- `PUSH_IMAGES=1` to build/push images (requires GHCR credentials).
-- `CREATE_PULL_SECRET=1` to create `ghcr-creds` for private image pulls.
-- `BACKEND_IMAGE` / `FRONTEND_IMAGE` to override image tags.
-- `NAMESPACE` to override the namespace (default `labs`).
-- `KUBECONFIG` to point at a specific kubeconfig.
-- `APPLY_GOLDEN_PVC=1` to apply `deploy/golden-pvc.yaml`.
+By default this deploys into namespace `labs` with TLS enabled and NodePort exposure.
 
-If you use prebuilt public images, you can skip GHCR entirely (leave `PUSH_IMAGES=0` and `CREATE_PULL_SECRET=0`).
+## Verify deployment
 
-2) Open the UI and log in:
-- UI NodePort: `http://<node-ip>:30073`
-- API NodePort: `http://<node-ip>:30080`
-- Default admin: `admin` / `admin` (forced change on first login)
+```bash
+kubectl -n labs get deploy bretter-backend bretter-frontend
+kubectl -n labs get pods -o wide
+kubectl -n labs get svc bretter-backend bretter-frontend
+```
 
-See [Deployment](Deployment) for full cluster details.
+Expected defaults:
+
+- frontend NodePort: `30073`
+- backend NodePort: `30080`
+
+## Access
+
+- UI: `https://<NODE_EXTERNAL_HOST>:30073`
+- API: `https://<NODE_EXTERNAL_HOST>:30080`
+
+Default bootstrap admin:
+
+- username: `admin`
+- password: `admin`
+
+The app forces password change on first login.
+
+## First-time admin workflow
+
+1. Sign in as admin and change password.
+2. Upload image(s) under Admin -> Images.
+3. Create template(s) under Admin -> Templates.
+4. Enable templates.
+5. Validate user launch path from User view.
+
+## Typical first-time setup command
+
+```bash
+NAMESPACE=labs \
+NODE_EXTERNAL_HOST=<your-node-ip-or-dns> \
+CONTROL_NODE=<control-plane-node-name> \
+VM_STORAGE_CLASS=longhorn-r1 \
+./scripts/setup.sh
+```
+
+## Next pages
+
+- [Deployment](Deployment)
+- [Setup Script](Setup-Script)
+- [Configuration](Configuration)

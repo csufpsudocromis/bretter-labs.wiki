@@ -1,36 +1,103 @@
 # Troubleshooting
 
-## UI or API not reachable
-- Verify NodePorts:
-```bash
-kubectl -n labs get svc bretter-frontend bretter-backend
-```
-- Make sure you are using a Ready node IP.
-- Check pod status:
+## Quick triage checklist
+
 ```bash
 kubectl -n labs get pods -o wide
+kubectl -n labs get deploy bretter-backend bretter-frontend
+kubectl -n labs get svc bretter-backend bretter-frontend
+kubectl get nodes
 ```
 
-## ImagePullBackOff from GHCR
-- Ensure `ghcr-creds` exists and is valid:
+If any deployment is not available, inspect events/logs immediately.
+
+## Frontend/API inaccessible
+
 ```bash
-kubectl -n labs get secret ghcr-creds
+kubectl -n labs get svc bretter-frontend bretter-backend
+kubectl -n labs describe svc bretter-frontend
+kubectl -n labs describe svc bretter-backend
 ```
-- Recreate the secret with a valid token if needed.
 
-## Node NotReady after reboot
-- Check kubelet/containerd status on the node.
-- Common cause: swap enabled (kubelet refuses to start).
+Validate:
 
-## DiskPressure on node
-- Kubernetes will taint nodes with `node.kubernetes.io/disk-pressure`.
-- Free disk space or prune unused images to clear the taint.
+- correct `NODE_EXTERNAL_HOST`
+- NodePort reachability from client network
+- TLS expectations vs browser URL scheme
 
-## SPICE console issues
-- Confirm the console URL uses the correct node IP.
-- Ensure `spice-embed` ConfigMap is present and mounted.
-- If the console opens but shows a blank screen, verify the runner pod is running and websockify is exposed.
+## VM stuck in Pending
 
-## Idle timeout not triggering
-- Verify template idle timeout in Admin.
-- Make sure the console URL includes `idle_minutes` in the query string.
+Common causes:
+
+- insufficient CPU/memory
+- PVC provisioning delays/failures
+- node pressure or taints
+- unschedulable due to selector constraints
+
+Commands:
+
+```bash
+kubectl -n labs get pods | grep '^vm-'
+kubectl -n labs describe pod <vm-pod-name>
+kubectl get events -A --sort-by=.lastTimestamp | tail -n 100
+kubectl get nodes -o wide
+```
+
+## Image upload/finalize failures
+
+Check backend logs and CDI resources:
+
+```bash
+kubectl -n labs logs deploy/bretter-backend --tail=300
+kubectl -n labs get dv,pvc,pod,job
+kubectl -n cdi get pods
+```
+
+## Disk pressure
+
+Symptoms:
+
+- pods unschedulable
+- frequent storage warnings
+- node taints with disk pressure
+
+Commands:
+
+```bash
+kubectl describe node <node>
+kubectl get pvc -A
+kubectl -n longhorn-system get pods
+```
+
+Actions:
+
+- free node storage
+- clean stale artifacts
+- tune cleanup thresholds and storage capacity
+
+## Invalid token / auth issues
+
+- confirm frontend points to correct backend URL/scheme
+- inspect browser storage/token state
+- check backend auth logs
+
+## Alert/health investigation
+
+```bash
+kubectl -n monitoring get pods
+kubectl -n monitoring get svc
+kubectl -n labs logs deploy/bretter-backend --tail=500
+```
+
+## Reset path (non-destructive)
+
+1. verify manifests/image tags
+2. rerun `scripts/setup.sh` with explicit key variables
+3. wait for rollout completion
+4. test start/stop/connect end-to-end
+
+## Related pages
+
+- [Operations Runbook](Operations-Runbook)
+- [Monitoring and Alerts](Monitoring-and-Alerts)
+- [Storage and Image Pipeline](Storage-and-Image-Pipeline)

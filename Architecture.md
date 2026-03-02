@@ -1,37 +1,103 @@
 # Architecture
 
 ## Overview
-Bretter Labs provisions per-user lab VMs as Kubernetes pods and exposes them through a browser-based SPICE console.
 
-## Core components
-- **Frontend (`frontend-vite`)**: React UI for login, admin, and user workflows. Loads appearance/SSO settings, starts labs, opens console URLs, and drives idle prompts in the main UI.
-- **Backend (`backend/src`)**: FastAPI API for users, templates, images, and VM instances. Uses SQLModel + SQLite and runs a background reaper to clean up idle labs.
-- **VM runner (`runner`)**: QEMU + SPICE container image that runs the VM and serves the spice-html5 assets via websockify.
-- **Kubernetes**: Backend uses the Kubernetes Python client to create pods, per-VM NodePort services, and NetworkPolicies.
-- **Storage**: `golden-images` PVC for uploaded images; per-VM disks live on `emptyDir`; backend state uses a PVC-backed SQLite DB.
+Bretter Labs provisions per-user virtual labs as Kubernetes workloads and exposes browser consoles for interactive access.
 
-## Request flow
-1) Admin uploads an image; backend writes it into the image PVC and stores metadata/checksum in SQLite.
-2) Admin creates a template with CPU/RAM, network mode, auto-delete, and idle timeout.
-3) User starts a template; backend creates a VM pod and a NodePort service for SPICE/websockify.
-4) Backend returns a console URL built from `BLABS_KUBE_NODE_EXTERNAL_HOST`; the UI opens it in a new tab.
+Primary stack:
 
-## Idle handling and cleanup
-- User UI polls `/user/pods`, which refreshes `last_active_at` for running labs.
-- Both the main UI and console tab show idle prompts; timeouts trigger VM deletion.
-- Backend reaper deletes instances idle past the template or global timeout.
-- Stopped/completed instances are auto-deleted after `auto_delete_minutes`.
+- frontend: React (Vite)
+- backend: FastAPI + SQLModel + Alembic migrations
+- runtime: VM runner pods (QEMU + SPICE/websockify)
+- platform: Kubernetes services, PVCs, jobs, policies
 
-## Networking and isolation
-- Default `bridge` mode applies NetworkPolicies allowing DNS + 80/443 egress and SPICE ingress.
-- `isolated`/`none` block egress; `host`/`unrestricted` skip NetworkPolicy and may use host networking.
+## Components
 
-## Auth and settings
-- Local username/password auth with bcrypt hashing; bearer tokens are issued from `/auth/login`.
-- Default admin is created on first startup and forced to change password.
-- Runtime settings are configured via `BLABS_*` env vars (namespace, runtime class, KVM, node selector, image pull secret, node external host, etc.).
-- Appearance and SSO settings are stored in the config table; SSO is configuration-only (no backend flow yet).
+### Frontend (`frontend-vite`)
 
-## Deployment notes
-- `scripts/setup.sh` installs prerequisites on Ubuntu/Debian, updates the SPICE embed ConfigMap, and applies `deploy/app.yaml`.
-- The manifest creates NodePort services for backend/frontend and grants the backend RBAC to manage pods/services/network policies.
+- user dashboard (launch, status, connect, lifecycle actions)
+- admin pages (images, templates, runtime/storage settings, resources, alerts/errors, appearance)
+- polls backend APIs for live state
+
+### Backend (`backend/src`)
+
+- auth/token issuance and role checks
+- admin APIs for users/templates/images/settings
+- user APIs for VM lifecycle operations
+- Kubernetes orchestration via Python client
+- background reaper + warm-pool maintenance loops
+
+### VM runner (`runner`)
+
+- runs guest VM via QEMU
+- exposes SPICE over websocket/http(s) path
+- receives runtime args (disk path, machine type, firmware mode, cpu model, networking)
+
+### Kubernetes resources
+
+- deployments/services for backend/frontend/postgres
+- dynamic VM pod + service per instance
+- dynamic networkpolicy for isolation modes
+- PVC clone workflows for per-instance lab disks
+
+## Data and state model
+
+Core entities:
+
+- `User`
+- `Image`
+- `Template`
+- `Instance`
+- `Config`
+
+Persistence:
+
+- Postgres in cluster (primary)
+- Alembic migrations run on backend startup
+
+## VM lifecycle flow
+
+1. user requests start for a template
+2. backend validates limits and template/image readiness
+3. backend reserves warm-pool PVC when available
+4. backend creates runner pod + console service
+5. backend persists instance record
+6. frontend polls status and surfaces stage (Pending/Building/Starting/Running)
+
+Stop/delete path:
+
+- stop requests graceful VM termination
+- delete requests pod/service/PVC cleanup and record removal
+
+## Image pipeline flow
+
+1. admin initiates upload
+2. upload data lands through CDI/DataVolume path when available
+3. backend finalization/import jobs validate/normalize and promote image
+4. source PVC is tracked for clone-based launch
+
+## Scheduling and placement
+
+Placement controls include:
+
+- optional node selector pinning
+- anti-affinity/topology spread for runner/backend/frontend
+- tolerations for control-plane and disk-pressure scenarios
+
+## Networking model
+
+- default VM backend: `tap-nat`
+- network policy modes configurable per template/runtime
+- per-VM console service generated for browser connectivity
+
+## Observability model
+
+- admin resources page for runtime headroom and pressure indicators
+- alerts ingestion from Alertmanager API
+- capped rolling backend error log surfaced in admin page
+
+## Related pages
+
+- [VM Lifecycle and Status](VM-Lifecycle-and-Status)
+- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
+- [Monitoring and Alerts](Monitoring-and-Alerts)

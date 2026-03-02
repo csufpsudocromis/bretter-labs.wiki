@@ -1,55 +1,94 @@
 # Deployment
 
-## Kubernetes manifest
-The primary manifest is:
-- `deploy/app.yaml`
+This page describes what Bretter Labs deploys into Kubernetes and how components are wired.
 
-It includes:
-- ServiceAccount + RBAC for the backend
-- Backend and frontend Deployments
-- NodePort Services
-- Backend PV/PVC
+## Deployment model
+
+Primary path:
+
+- `scripts/setup.sh` renders and applies `deploy/app.yaml`
+
+The rendered manifest is environment-aware (namespace, node host, image tags, TLS secret, storage paths).
+
+## Core workloads
+
+### Backend (`bretter-backend`)
+
+- FastAPI API service
+- typically deployed with `replicas: 2`
+- startup/readiness/liveness probes enabled
+- anti-affinity + topology spread enabled for node-level resilience
+- ServiceAccount + RBAC for pod/service/PVC/job/networkpolicy operations
+
+### Frontend (`bretter-frontend`)
+
+- React static app served by NGINX
+- typically deployed with `replicas: 2`
+- startup/readiness/liveness probes enabled
+- anti-affinity + topology spread enabled
+
+### Postgres (`bretter-postgres`)
+
+- in-cluster control-plane database
+- single replica, pinned to `CONTROL_NODE`
+- hostPath-backed persistence (via `POSTGRES_DATA_HOSTPATH`)
+
+### VM runner pods
+
+- created dynamically per lab instance by backend
+- run QEMU + SPICE/websockify using runner image
+- scheduled based on selector/toleration/runtime settings
 
 ## Services and ports
-- Frontend: NodePort `30073` (HTTP)
-- Backend: NodePort `30080` (HTTP)
 
-## Storage
-- Golden images PVC: `golden-images`
-  - Create RWX PVC if needed: `kubectl apply -f deploy/golden-pvc.yaml`
-- Backend SQLite DB PVC: `backend-data` (hostPath `/home/cbeis/backend-data` on `kub1`)
+Default NodePorts:
 
-## Images
-- Backend image: `backend/Dockerfile`
-- Frontend image: `frontend-vite/Dockerfile`
-- Runner image: `ghcr.io/csufpsudocromis/win-vm-runner:latest`
-  - Ensure this image is available to the node runtime (containerd) if pulling is restricted.
+- frontend: `30073` (TLS endpoint)
+- backend: `30080` (TLS endpoint)
 
-## Secrets
-- Image pull secret: `ghcr-creds` (namespace `labs`)
-  - Required only if images are private (GHCR or other private registry).
+Backend also creates per-VM NodePort services for console connectivity.
 
-## SPICE console
-- The SPICE embed HTML is served via the runner container.
-- A ConfigMap named `spice-embed` provides `spice-embed.html` and is mounted into VM pods.
+## Storage model
 
-## Node scheduling
-- Backend is pinned to `kub1` via nodeSelector in `deploy/app.yaml`.
-- Frontend currently has no nodeSelector (schedules to any ready node).
+### Golden image storage
 
-## Apply
-Recommended:
+- image repository PVC: `golden-images`
+- can be hostPath-backed or external class-backed depending on setup options
+
+### VM disks
+
+- clone-based per-instance PVC workflow when VM clone StorageClass is configured
+- warm-pool preclone path can pre-stage clone PVCs for faster startup
+
+### Database
+
+- Postgres is source of truth for app state
+
+## Security and access
+
+- backend uses namespace-scoped ServiceAccount + ClusterRole/Binding
+- image pulling uses `ghcr-creds` pull secret when needed
+- TLS secret mounted into backend/frontend/runner paths when enabled
+
+## HA posture
+
+- backend/frontend: multi-replica + PDB + anti-affinity/topology spread
+- Postgres: single replica by default (not HA database setup)
+
+## Rollout commands
+
 ```bash
-./scripts/setup.sh
+kubectl -n labs rollout status deploy/bretter-backend
+kubectl -n labs rollout status deploy/bretter-frontend
+kubectl -n labs get pods -o wide
 ```
 
-Manual apply:
-```bash
-kubectl apply -f deploy/app.yaml
-```
+## Upgrade path
 
-## Rollout status
-```bash
-kubectl -n labs rollout status deployment/bretter-backend
-kubectl -n labs rollout status deployment/bretter-frontend
-```
+Preferred upgrade path:
+
+1. Build/push new images.
+2. Re-run `scripts/setup.sh` with pinned image tags.
+3. Validate health and start-lab path.
+
+For advanced rollout patterns, see [Operations Runbook](Operations-Runbook).

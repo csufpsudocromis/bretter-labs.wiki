@@ -1,55 +1,98 @@
 # Setup Script
 
-The Kubernetes setup script bootstraps Bretter Labs on Ubuntu/Debian systems. It installs prerequisites, prepares Kubernetes resources, and optionally builds/pushes images.
+The setup script (`scripts/setup.sh`) is the authoritative installer/renderer for Kubernetes deployments.
 
-## Location
+## File
+
 - `scripts/setup.sh`
 
-## Quick usage
-```bash
-./scripts/setup.sh
-```
-
 ## What it does
-- Installs prerequisites (Ubuntu/Debian) when missing.
-- Validates kubeconfig access.
-- Optionally builds and pushes images.
-- Optionally creates `ghcr-creds` for private image pulls.
-- Updates the SPICE embed ConfigMap.
-- Applies `deploy/app.yaml`.
 
-## Environment variables
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `PUSH_IMAGES` | `0` | Build and push backend/frontend images when set to `1`. |
-| `CREATE_PULL_SECRET` | `0` | Create `ghcr-creds` when set to `1`. |
-| `BACKEND_IMAGE` | `ghcr.io/csufpsudocromis/bretter-backend:latest` | Backend image tag to deploy. |
-| `FRONTEND_IMAGE` | `ghcr.io/csufpsudocromis/bretter-frontend:latest` | Frontend image tag to deploy. |
-| `NAMESPACE` | `labs` | Kubernetes namespace to deploy into. |
-| `KUBECONFIG` | unset | kubeconfig path; if unset, uses default. |
-| `APPLY_GOLDEN_PVC` | `0` | Apply `deploy/golden-pvc.yaml` when set to `1`. |
-| `GHCR_USERNAME` | unset | GHCR username (required if `PUSH_IMAGES=1` or `CREATE_PULL_SECRET=1`). |
-| `GHCR_TOKEN` | unset | GHCR token (required if `PUSH_IMAGES=1` or `CREATE_PULL_SECRET=1`). |
+At a high level the script:
 
-## Examples
-Deploy using prebuilt public images:
+1. Validates configuration inputs and prerequisites.
+2. Determines control node and external host defaults.
+3. Optionally builds/pushes/preloads images.
+4. Configures storage prerequisites and manifests.
+5. Installs/validates dependencies (CDI, metrics-server, monitoring stack).
+6. Renders and applies app manifests.
+7. Applies supporting objects (TLS secret, pull secrets, cleanup jobs, etc.).
+
+## Execution phases
+
+### Phase 1: validation
+
+- validates scheme, TLS options, numeric thresholds, networking mode, and storage guardrails
+- checks Kubernetes access and target namespace readiness
+
+### Phase 2: image handling
+
+Depending on flags:
+
+- `LOAD_LOCAL_IMAGES=1`: build local images and import into node runtime
+- `PUSH_IMAGES=1`: push backend/frontend/runner images to registry
+- `CREATE_PULL_SECRET=1`: create/update `ghcr-creds` in target namespace
+
+### Phase 3: platform services
+
+Optional automated installations:
+
+- CDI (`INSTALL_CDI=1`)
+- metrics-server (`ENABLE_METRICS_SERVER=1`)
+- monitoring stack (`ENABLE_MONITORING=1`)
+
+### Phase 4: manifest render/apply
+
+- renders `deploy/app.yaml` placeholders
+- applies core app workloads and services
+- applies golden-images storage manifests based on flags
+
+### Phase 5: operational automations
+
+Optional:
+
+- cleanup cron automation (`ENABLE_AUTOCLEANUP=1`)
+- storage and disk-pressure guardrails
+- Longhorn tuning profiles
+
+## Common command patterns
+
+### Standard deploy
+
 ```bash
 ./scripts/setup.sh
 ```
 
-Build/push images and deploy:
+### Pin control node and external host
+
 ```bash
-PUSH_IMAGES=1 GHCR_USERNAME=youruser GHCR_TOKEN=yourtoken ./scripts/setup.sh
+CONTROL_NODE=cbekube1 NODE_EXTERNAL_HOST=10.68.49.250 ./scripts/setup.sh
 ```
 
-Use custom image tags:
+### Push tagged images and deploy
+
 ```bash
-BACKEND_IMAGE=ghcr.io/you/bretter-backend:dev \
-FRONTEND_IMAGE=ghcr.io/you/bretter-frontend:dev \
+PUSH_IMAGES=1 \
+BACKEND_IMAGE=ghcr.io/csufpsudocromis/bretter-backend:<tag> \
+FRONTEND_IMAGE=ghcr.io/csufpsudocromis/bretter-frontend:<tag> \
+RUNNER_IMAGE=ghcr.io/csufpsudocromis/win-vm-runner:<tag> \
 ./scripts/setup.sh
 ```
+
+### Use explicit VM clone class
+
+```bash
+VM_STORAGE_CLASS=longhorn-r1 ./scripts/setup.sh
+```
+
+## Full variable list
+
+The complete setup env variable matrix (all variables + defaults) is maintained in:
+
+- [Setup Environment Reference](Setup-Environment-Reference)
 
 ## Notes
-- If you use prebuilt public images, you can skip GHCR entirely.
-- If your cluster can only pull from a private registry, set `CREATE_PULL_SECRET=1`.
-- The script assumes Ubuntu/Debian (uses `apt-get`).
+
+- Script behavior is optimized for Ubuntu/Debian hosts.
+- Prefer rerunning setup for drift correction instead of manual YAML edits.
+- For production changes, pin image tags and keep a rollout log.

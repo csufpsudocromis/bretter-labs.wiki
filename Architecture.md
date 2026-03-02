@@ -101,3 +101,5 @@ Placement controls include:
 - [VM Lifecycle and Status](VM-Lifecycle-and-Status)
 - [Storage and Image Pipeline](Storage-and-Image-Pipeline)
 - [Monitoring and Alerts](Monitoring-and-Alerts)
+- [API Reference](API-Reference)
+- [Screenshots and Diagrams](Screenshots-and-Diagrams)

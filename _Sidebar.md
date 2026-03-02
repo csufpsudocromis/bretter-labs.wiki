@@ -12,5 +12,8 @@
 - [Monitoring and Alerts](Monitoring-and-Alerts)
 - [Usage](Usage)
 - [Operations Runbook](Operations-Runbook)
+- [Backup and Restore](Backup-and-Restore)
+- [Upgrade and Rollback](Upgrade-and-Rollback)
+- [Disaster Recovery](Disaster-Recovery)
 - [Troubleshooting](Troubleshooting)
 - [Development](Development)

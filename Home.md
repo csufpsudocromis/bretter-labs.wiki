@@ -22,6 +22,9 @@ Repository:
 - [Monitoring and Alerts](Monitoring-and-Alerts)
 - [Usage](Usage)
 - [Operations Runbook](Operations-Runbook)
+- [Backup and Restore](Backup-and-Restore)
+- [Upgrade and Rollback](Upgrade-and-Rollback)
+- [Disaster Recovery](Disaster-Recovery)
 - [Troubleshooting](Troubleshooting)
 
 ## Scope of this wiki
@@ -43,4 +46,7 @@ This wiki focuses on:
 4. [Configuration](Configuration)
 5. [API Reference](API-Reference)
 6. [Operations Runbook](Operations-Runbook)
-7. [Troubleshooting](Troubleshooting)
+7. [Backup and Restore](Backup-and-Restore)
+8. [Upgrade and Rollback](Upgrade-and-Rollback)
+9. [Disaster Recovery](Disaster-Recovery)
+10. [Troubleshooting](Troubleshooting)

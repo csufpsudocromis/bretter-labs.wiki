@@ -91,4 +91,4 @@ Preferred upgrade path:
 2. Re-run `scripts/setup.sh` with pinned image tags.
 3. Validate health and start-lab path.
 
-For advanced rollout patterns, see [Operations Runbook](Operations-Runbook).
+For advanced rollout patterns, see [Operations Runbook](Operations-Runbook) and [Upgrade and Rollback](Upgrade-and-Rollback).

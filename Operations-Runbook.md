@@ -1,78 +1,67 @@
 # Operations Runbook
 
-This page is the practical day-2 operations guide.
+This page is the operator index for day-2 actions in Bretter Labs.
 
-## Standard rollout
+## Fast links
 
-1. build/push updated images
-2. rerun setup with pinned tags or set deployment image directly
-3. wait for rollout completion
-4. run end-to-end validation (login, upload, template start, console connect)
+- [Backup and Restore](Backup-and-Restore)
+- [Upgrade and Rollback](Upgrade-and-Rollback)
+- [Disaster Recovery](Disaster-Recovery)
+- [Monitoring and Alerts](Monitoring-and-Alerts)
+- [Troubleshooting](Troubleshooting)
 
-## Health verification checklist
+## Daily checks
+
+1. Verify app deployments and pods are healthy.
+2. Verify no sustained pending VM launches.
+3. Verify storage headroom and no node disk pressure.
+4. Check active alerts and backend error log pages.
 
 ```bash
-kubectl -n labs get deploy bretter-backend bretter-frontend
+kubectl -n labs get deploy bretter-backend bretter-frontend bretter-postgres
 kubectl -n labs get pods -o wide
-kubectl -n labs get svc
-kubectl -n labs logs deploy/bretter-backend --tail=200
-```
-
-## Fast rollback strategy
-
-- keep previously known-good image tags
-- set deploy image back to prior tags
-- wait for rollout completion and re-test
-
-Example:
-
-```bash
-kubectl -n labs set image deploy/bretter-backend backend=<previous-tag>
-kubectl -n labs set image deploy/bretter-frontend frontend=<previous-tag>
-```
-
-## Capacity operations
-
-Watch for:
-
-- sustained pending labs
-- high node memory/cpu usage
-- PVC free space and disk pressure taints
-
-Actions:
-
-- adjust template CPU/RAM profiles
-- add node capacity
-- tune warm pool min/max
-- enforce cleanup and stale artifact pruning
-
-## Storage hygiene
-
-Run periodic checks:
-
-```bash
+kubectl -n labs get events --sort-by=.lastTimestamp | tail -n 80
 kubectl -n labs get pvc
-kubectl -n labs get jobs
-kubectl -n labs get pods | grep -E 'img-upload|image-sync|finalize|copy'
 ```
 
-Ensure stale upload and helper resources are cleaned according to policy.
+## Weekly checks
 
-## Security hygiene
+- Review warm-pool behavior for popular templates.
+- Confirm stale upload/finalize/import jobs are not accumulating.
+- Confirm image ingest path (CDI direct upload) is functioning.
+- Validate alert delivery path from Alertmanager to admin UI.
 
-- rotate admin credentials
-- rotate pull secret credentials
-- replace bootstrap/self-signed certs with managed certs where required
-- restrict API exposure to trusted networks
+```bash
+kubectl -n labs get jobs
+kubectl -n labs get dv
+kubectl -n labs top nodes
+kubectl -n labs top pods
+```
 
-## Suggested change management
+## Monthly checks
 
-- treat setup variables as an environment profile document
-- record image tags and rollout timestamps
-- require health checklist signoff after deployment
+- Run a full backup and test restore in a separate namespace/cluster.
+- Run an upgrade rehearsal followed by rollback rehearsal.
+- Review template sizing and adjust CPU/RAM defaults.
+- Rotate credentials and verify pull secret validity.
+
+## Incident triage checklist
+
+1. Identify scope: single user, single template, or cluster-wide issue.
+2. Check active alerts and most recent backend errors.
+3. Inspect pod scheduling, PVC binding, and node pressure conditions.
+4. Apply one change at a time; validate after each change.
+5. Record timeline and exact command outputs for postmortem.
+
+## Change management
+
+- Pin and record backend/frontend/runner image tags for each rollout.
+- Keep setup environment values in version-controlled ops docs.
+- Require smoke-test signoff after each change window.
+- Maintain a rollback point for each production change.
 
 ## Related pages
 
 - [Deployment](Deployment)
-- [Troubleshooting](Troubleshooting)
-- [Monitoring and Alerts](Monitoring-and-Alerts)
+- [Configuration](Configuration)
+- [Setup Script](Setup-Script)

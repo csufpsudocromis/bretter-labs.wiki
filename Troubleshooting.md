@@ -99,5 +99,7 @@ kubectl -n labs logs deploy/bretter-backend --tail=500
 ## Related pages
 
 - [Operations Runbook](Operations-Runbook)
+- [Backup and Restore](Backup-and-Restore)
+- [Disaster Recovery](Disaster-Recovery)
 - [Monitoring and Alerts](Monitoring-and-Alerts)
 - [Storage and Image Pipeline](Storage-and-Image-Pipeline)

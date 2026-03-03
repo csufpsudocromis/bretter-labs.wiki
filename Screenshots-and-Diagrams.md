@@ -18,16 +18,16 @@ These images are loaded from the repository `images/` folder.
 
 ```mermaid
 flowchart LR
-  U[User Browser] --> FE[Frontend (React/Vite)]
-  A[Admin Browser] --> FE
-  FE --> BE[Backend API (FastAPI)]
-  BE --> DB[(Postgres)]
-  BE --> K8S[Kubernetes API]
-  K8S --> RP[Runner Pods (QEMU + SPICE/websockify)]
-  K8S --> PVC[PVCs and DataVolumes]
-  K8S --> JOBS[Finalize/Import Jobs]
-  RP --> CONS[Browser Console NodePort]
-  CONS --> U
+  U["User Browser"] --> FE["Frontend React Vite"];
+  A["Admin Browser"] --> FE;
+  FE --> BE["Backend API FastAPI"];
+  BE --> DB[("Postgres")];
+  BE --> K8S["Kubernetes API"];
+  K8S --> RP["Runner Pods QEMU SPICE websockify"];
+  K8S --> PVC["PVCs and DataVolumes"];
+  K8S --> JOBS["Finalize and Import Jobs"];
+  RP --> CONS["Browser Console NodePort"];
+  CONS --> U;
 ```
 
 ## VM launch lifecycle

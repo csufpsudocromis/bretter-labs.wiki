@@ -1,105 +1,78 @@
-# Architecture
+# Bretter Labs - Architecture
 
 ## Overview
 
-Bretter Labs provisions per-user virtual labs as Kubernetes workloads and exposes browser consoles for interactive access.
+Bretter Labs is a FastAPI + React (Vite) platform that provisions per-user VM and container labs on Kubernetes and exposes browser-based connect flows.
 
-Primary stack:
+## Core components
 
-- frontend: React (Vite)
-- backend: FastAPI + SQLModel + Alembic migrations
-- runtime: VM runner pods (QEMU + SPICE/websockify)
-- platform: Kubernetes services, PVCs, jobs, policies
+- **Frontend (`frontend-vite`)**  
+  User/admin UI for login, template/image management, launch/connect flows, runtime status, and platform settings.
 
-## Components
+- **Backend (`backend/src`)**  
+  FastAPI service that handles auth, RBAC-style admin/user API routes, template/image lifecycle, launch orchestration, idle reaping, and health/alert surfaces.
 
-### Frontend (`frontend-vite`)
+- **Runner (`runner`)**  
+  VM runtime image (QEMU + SPICE/websockify) used by VM lab pods.
 
-- user dashboard (launch, status, connect, lifecycle actions)
-- admin pages (images, templates, runtime/storage settings, resources, alerts/errors, appearance)
-- polls backend APIs for live state
+- **Kubernetes orchestration layer**  
+  Backend creates and manages workloads/services/network policies and uses storage-aware workflows for image uploads, conversions, cloning, and warm-pool behaviors.
 
-### Backend (`backend/src`)
+- **Storage and database**  
+  Golden image PVC + clone storage classes for lab disks. Database is SQLModel with Alembic migrations and supports Postgres-backed deployments.
 
-- auth/token issuance and role checks
-- admin APIs for users/templates/images/settings
-- user APIs for VM lifecycle operations
-- Kubernetes orchestration via Python client
-- background reaper + warm-pool maintenance loops
+## High-level request flow
 
-### VM runner (`runner`)
+1. Admin uploads VM image or registers container image.
+2. Admin publishes VM/container template.
+3. User starts a lab; backend enforces single active lab limit and acquires launch lock.
+4. Backend provisions per-instance Kubernetes resources.
+5. UI shows staged state (`queued/pending/building/starting/running`).
+6. User connects through secure connect flow.
 
-- runs guest VM via QEMU
-- exposes SPICE over websocket/http(s) path
-- receives runtime args (disk path, machine type, firmware mode, cpu model, networking)
+## VM pipeline
 
-### Kubernetes resources
+1. Uploaded VM disk is validated and normalized as needed.
+2. Template defines resources, firmware/machine defaults, network mode, and idle timeout.
+3. Start request creates instance resources and service endpoints.
+4. User opens browser connect tab for interactive VM session.
 
-- deployments/services for backend/frontend/postgres
-- dynamic VM pod + service per instance
-- dynamic networkpolicy for isolation modes
-- PVC clone workflows for per-instance lab disks
+## Container pipeline
 
-## Data and state model
+1. Admin registers container image and creates container template.
+2. Template includes port/connect checks, runtime/network options, and idle timeout.
+3. Start request creates isolated per-instance container workload.
+4. Connect flow returns browser URL only once readiness criteria are met.
 
-Core entities:
+## Auth/session model
 
-- `User`
-- `Image`
-- `Template`
-- `Instance`
-- `Config`
+- Username/password login issues secure HttpOnly session cookies.
+- Connect flow uses short-lived one-time grant/session token cookies (not URL bearer tokens).
+- Configurable cookie `secure` and `samesite` behavior via `BLABS_*` settings.
 
-Persistence:
+## Runtime cleanup and lifecycle controls
 
-- Postgres in cluster (primary)
-- Alembic migrations run on backend startup
-
-## VM lifecycle flow
-
-1. user requests start for a template
-2. backend validates limits and template/image readiness
-3. backend reserves warm-pool PVC when available
-4. backend creates runner pod + console service
-5. backend persists instance record
-6. frontend polls status and surfaces stage (Pending/Building/Starting/Running)
-
-Stop/delete path:
-
-- stop requests graceful VM termination
-- delete requests pod/service/PVC cleanup and record removal
-
-## Image pipeline flow
-
-1. admin initiates upload
-2. upload data lands through CDI/DataVolume path when available
-3. backend finalization/import jobs validate/normalize and promote image
-4. source PVC is tracked for clone-based launch
-
-## Scheduling and placement
-
-Placement controls include:
-
-- optional node selector pinning
-- anti-affinity/topology spread for runner/backend/frontend
-- tolerations for control-plane and disk-pressure scenarios
+- Idle timers are enforced by backend reaper logic with UI prompt integration.
+- User and connect-tab activity can refresh `last_active_at`.
+- Stopped/failed/completed resources are eligible for cleanup automation.
+- Launch queue/backoff behavior handles transient resource pressure.
 
 ## Networking model
 
-- default VM backend: `tap-nat`
-- network policy modes configurable per template/runtime
-- per-VM console service generated for browser connectivity
+- Runtime networking mode is template-driven (for VM and container templates).
+- Policies and exposure behavior are applied per instance.
+- Public access uses `PUBLIC_SCHEME` and configured external host.
 
-## Observability model
+## Observability and operations
 
-- admin resources page for runtime headroom and pressure indicators
-- alerts ingestion from Alertmanager API
-- capped rolling backend error log surfaced in admin page
+- Admin pages expose runtime/storage/pod state and alert/error views.
+- Error log storage is capped to prevent unbounded growth.
+- Alertmanager integration is supported for surfaced active alerts.
 
-## Related pages
+## Deployment model
 
-- [VM Lifecycle and Status](VM-Lifecycle-and-Status)
-- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
-- [Monitoring and Alerts](Monitoring-and-Alerts)
-- [API Reference](API-Reference)
-- [Screenshots and Diagrams](Screenshots-and-Diagrams)
+- `scripts/setup.sh` renders manifests and applies cluster/runtime/storage defaults.
+- Deployments include backend/frontend and supporting Kubernetes resources.
+- Cluster-facing endpoints:
+  - UI: `https://<host>:30073`
+  - API: `https://<host>:30080`

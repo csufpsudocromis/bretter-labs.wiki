@@ -8,6 +8,7 @@
 - [API Reference](API-Reference)
 - [VM Lifecycle and Status](VM-Lifecycle-and-Status)
 - [Storage and Image Pipeline](Storage-and-Image-Pipeline)
+- [VM Image Formats](VM-Image-Formats)
 - [Screenshots and Diagrams](Screenshots-and-Diagrams)
 - [Monitoring and Alerts](Monitoring-and-Alerts)
 - [Usage](Usage)

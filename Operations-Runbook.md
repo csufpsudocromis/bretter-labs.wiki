@@ -1,67 +1,53 @@
 # Operations Runbook
 
-This page is the operator index for day-2 actions in Bretter Labs.
-
-## Fast links
-
-- [Backup and Restore](Backup-and-Restore)
-- [Upgrade and Rollback](Upgrade-and-Rollback)
-- [Disaster Recovery](Disaster-Recovery)
-- [Monitoring and Alerts](Monitoring-and-Alerts)
-- [Troubleshooting](Troubleshooting)
-
-## Daily checks
-
-1. Verify app deployments and pods are healthy.
-2. Verify no sustained pending VM launches.
-3. Verify storage headroom and no node disk pressure.
-4. Check active alerts and backend error log pages.
+## Core health checks
 
 ```bash
-kubectl -n labs get deploy bretter-backend bretter-frontend bretter-postgres
+kubectl -n labs get pods
+kubectl -n labs get deploy bretter-backend bretter-frontend
+kubectl -n labs logs deploy/bretter-backend --tail=200
+kubectl -n labs logs deploy/bretter-frontend --tail=200
+```
+
+## Rollout checks
+
+```bash
+kubectl -n labs rollout status deploy/bretter-backend
+kubectl -n labs rollout status deploy/bretter-frontend
 kubectl -n labs get pods -o wide
-kubectl -n labs get events --sort-by=.lastTimestamp | tail -n 80
-kubectl -n labs get pvc
 ```
 
-## Weekly checks
+## Common issues
 
-- Review warm-pool behavior for popular templates.
-- Confirm stale upload/finalize/import jobs are not accumulating.
-- Confirm image ingest path (CDI direct upload) is functioning.
-- Validate alert delivery path from Alertmanager to admin UI.
+### Labs stuck in pending
 
-```bash
-kubectl -n labs get jobs
-kubectl -n labs get dv
-kubectl -n labs top nodes
-kubectl -n labs top pods
-```
+- Check node allocatable CPU/memory and storage pressure.
+- Check scheduler events for `FailedScheduling` details.
+- Verify PVC availability and storage class health.
 
-## Monthly checks
+### Upload appears stuck at 100%
 
-- Run a full backup and test restore in a separate namespace/cluster.
-- Run an upgrade rehearsal followed by rollback rehearsal.
-- Review template sizing and adjust CPU/RAM defaults.
-- Rotate credentials and verify pull secret validity.
+- This is often finalization/normalization time, not browser upload time.
+- Check backend logs for finalize task progress.
+- Confirm PVC free space and image conversion requirements.
 
-## Incident triage checklist
+### Connect fails
 
-1. Identify scope: single user, single template, or cluster-wide issue.
-2. Check active alerts and most recent backend errors.
-3. Inspect pod scheduling, PVC binding, and node pressure conditions.
-4. Apply one change at a time; validate after each change.
-5. Record timeline and exact command outputs for postmortem.
+- Confirm app/API endpoints are reachable over HTTPS.
+- Validate connect session cookies are present.
+- Check backend and runner/container pod logs.
 
-## Change management
+### Disk pressure alerts
 
-- Pin and record backend/frontend/runner image tags for each rollout.
-- Keep setup environment values in version-controlled ops docs.
-- Require smoke-test signoff after each change window.
-- Maintain a rollback point for each production change.
+- Inspect node filesystem usage and PVC usage.
+- Clear stale images, stopped labs, and stale temp data.
+- Expand storage or rebalance workload if sustained high usage continues.
 
-## Related pages
+## Quick validation after changes
 
-- [Deployment](Deployment)
-- [Configuration](Configuration)
-- [Setup Script](Setup-Script)
+1. Admin login succeeds on a new client/browser.
+2. Upload a test VM image and create/update a template.
+3. Launch one VM lab end-to-end.
+4. Launch one container lab end-to-end.
+5. Verify idle timeout prompt and cleanup behavior.
+6. Verify alert/error pages render and update.

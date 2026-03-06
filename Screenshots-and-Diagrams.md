@@ -6,13 +6,22 @@ This page provides quick visual context for architecture and runtime flows.
 
 These images are loaded from the repository `images/` folder.
 
-![Bretter Labs screenshot 1](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail.png)
-![Bretter Labs screenshot 2](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail1.png)
-![Bretter Labs screenshot 3](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail2.png)
-![Bretter Labs screenshot 4](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail3.png)
-![Bretter Labs screenshot 5](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail4.png)
-![Bretter Labs screenshot 6](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail5.png)
-![Bretter Labs screenshot 7](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail6.png)
+![Bretter Labs screenshot 1 (thumbnail.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail.png)
+![Bretter Labs screenshot 2 (thumbnail1.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail1.png)
+![Bretter Labs screenshot 3 (thumbnail2.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail2.png)
+![Bretter Labs screenshot 4 (thumbnail3.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail3.png)
+![Bretter Labs screenshot 5 (thumbnail4.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail4.png)
+![Bretter Labs screenshot 6 (thumbnail5.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail5.png)
+![Bretter Labs screenshot 7 (thumbnail6.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail6.png)
+![Bretter Labs screenshot 8 (thumbnail7.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail7.png)
+![Bretter Labs screenshot 9 (thumbnail9.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail9.png)
+![Bretter Labs screenshot 10 (thumbnail10.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail10.png)
+![Bretter Labs screenshot 11 (thumbnail11.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail11.png)
+![Bretter Labs screenshot 12 (thumbnail12.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail12.png)
+![Bretter Labs screenshot 13 (thumbnail13.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail13.png)
+![Bretter Labs screenshot 14 (thumbnail14.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail14.png)
+![Bretter Labs screenshot 15 (thumbnail15.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail15.png)
+![Bretter Labs screenshot 16 (thumbnail16.png)](https://raw.githubusercontent.com/csufpsudocromis/bretter-labs/main/images/thumbnail16.png)
 
 ## Architecture diagram
 

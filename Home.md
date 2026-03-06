@@ -1,33 +1,62 @@
 # Bretter Labs Wiki
 
-This folder is the repository source for wiki content.
+Use this page as the primary navigation index.
 
-If you use the GitHub wiki UI, copy these pages to:
+Last reviewed: March 6, 2026.
 
-- https://github.com/csufpsudocromis/bretter-labs/wiki
+## Audience Paths
 
-## Start here
+### Admin setup
 
-- [Architecture](../architecture.md)
-- [Operations Runbook](Operations-Runbook.md)
-- [VM Image Formats](VM-Image-Formats.md)
+Start here if you are deploying or configuring the platform for admins/users.
 
-## Current platform summary
+1. [Getting Started](Getting-Started)
+2. [Deployment](Deployment)
+3. [Setup Script](Setup-Script)
+4. [Setup Environment Reference](Setup-Environment-Reference)
+5. [Configuration](Configuration)
+6. [Template Best Practices](Template-Best-Practices)
+7. [Network Modes Reference](Network-Modes-Reference)
+8. [Storage Capacity Playbook](Storage-Capacity-Playbook)
 
-- Kubernetes-native VM and container lab orchestration
-- Secure cookie-based auth and connect sessions
-- Per-user single active lab enforcement
-- Admin visibility for resources, alerts, and capped error logs
+### Operations/SRE
 
-## Architecture diagram
+Use this path for health checks, incident response, rollout validation, and capacity planning.
 
-```mermaid
-flowchart LR
-  U[User Browser] --> FE[Frontend]
-  FE --> BE[FastAPI Backend]
-  BE --> DB[(Postgres/SQLModel)]
-  BE --> K8S[Kubernetes API]
-  K8S --> VM[VM Runner Pods]
-  K8S --> CT[Container Lab Pods]
-  K8S --> ST[(PVC/StorageClass)]
-```
+1. [Operations Runbook](Operations-Runbook)
+2. [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP)
+3. [Monitoring and Alerts](Monitoring-and-Alerts)
+4. [Storage Capacity Playbook](Storage-Capacity-Playbook)
+5. [Error Catalog](Error-Catalog)
+6. [Backup and Restore](Backup-and-Restore)
+7. [Upgrade and Rollback](Upgrade-and-Rollback)
+8. [Disaster Recovery](Disaster-Recovery)
+
+### Troubleshooting
+
+Use this path when users report startup/connect/upload failures.
+
+1. [Troubleshooting](Troubleshooting)
+2. [Error Catalog](Error-Catalog)
+3. [Connect Flow Deep Dive](Connect-Flow-Deep-Dive)
+4. [Storage and Image Pipeline](Storage-and-Image-Pipeline)
+5. [Storage Capacity Playbook](Storage-Capacity-Playbook)
+6. [VM Lifecycle and Status](VM-Lifecycle-and-Status)
+
+### Developer
+
+Use this path for implementation details, APIs, and behavior references.
+
+1. [Development](Development)
+2. [Architecture](Architecture)
+3. [API Reference](API-Reference)
+4. [Connect Flow Deep Dive](Connect-Flow-Deep-Dive)
+5. [Template Best Practices](Template-Best-Practices)
+6. [Network Modes Reference](Network-Modes-Reference)
+
+## Quick links
+
+- [Screenshots and Diagrams](Screenshots-and-Diagrams)
+- [Usage](Usage)
+- [VM Image Formats](VM-Image-Formats)
+- [Storage and Image Pipeline](Storage-and-Image-Pipeline)

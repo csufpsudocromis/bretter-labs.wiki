@@ -1,34 +1,16 @@
 # Bretter Labs Wiki
 
-Technical reference for deploying and operating Bretter Labs on Kubernetes.
+This folder is the repository source for wiki content.
 
-Repository:
+If you use the GitHub wiki UI, copy these pages to:
 
-- https://github.com/csufpsudocromis/bretter-labs
+- https://github.com/csufpsudocromis/bretter-labs/wiki
 
 ## Start here
 
-- [Architecture](Architecture)
-- [Operations Runbook](Operations-Runbook)
-- [VM Image Formats](VM-Image-Formats)
-
-## Documentation map
-
-- [Getting Started](Getting-Started)
-- [Deployment](Deployment)
-- [Setup Script](Setup-Script)
-- [Setup Environment Reference](Setup-Environment-Reference)
-- [Configuration](Configuration)
-- [API Reference](API-Reference)
-- [VM Lifecycle and Status](VM-Lifecycle-and-Status)
-- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
-- [Screenshots and Diagrams](Screenshots-and-Diagrams)
-- [Monitoring and Alerts](Monitoring-and-Alerts)
-- [Usage](Usage)
-- [Backup and Restore](Backup-and-Restore)
-- [Upgrade and Rollback](Upgrade-and-Rollback)
-- [Disaster Recovery](Disaster-Recovery)
-- [Troubleshooting](Troubleshooting)
+- [Architecture](../architecture.md)
+- [Operations Runbook](Operations-Runbook.md)
+- [VM Image Formats](VM-Image-Formats.md)
 
 ## Current platform summary
 

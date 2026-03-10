@@ -1,78 +1,69 @@
 # Storage Capacity Playbook
 
-Operational guide for preventing and handling storage pressure across nodefs, PVC, and Longhorn.
+Last reviewed: March 9, 2026.
 
-Last reviewed: March 6, 2026.
+Use this playbook when node filesystem or PVC utilization is rising.
 
-## Capacity thresholds
+## Alert thresholds
 
-Recommended threshold bands:
+Default thresholds in setup:
 
-- Warning: 70%
+- Warn: 70%
 - Critical: 85%
 - Emergency: 95%
 
-Apply these bands for:
+Config keys:
 
-- node filesystem (`nodefs`/`imagefs`)
-- image/finalize PVC usage
-- Longhorn capacity utilization
+- `AUTOCLEANUP_NODEFS_WARN_PCT`, `AUTOCLEANUP_NODEFS_CRITICAL_PCT`, `AUTOCLEANUP_NODEFS_EMERGENCY_PCT`
+- `AUTOCLEANUP_PVC_WARN_PCT`, `AUTOCLEANUP_PVC_CRITICAL_PCT`, `AUTOCLEANUP_PVC_EMERGENCY_PCT`
 
-## Symptoms
-
-- Labs stuck pending/start queue growth
-- Uploads reach 100% then appear stalled
-- Conversion/finalization failures
-- Node `DiskPressure` taints
-
-## Triage commands
+## What to check first
 
 ```bash
 kubectl describe nodes | rg -n 'DiskPressure|nodefs|imagefs'
 kubectl -n labs get pvc
-kubectl -n labs get pods -o wide
-kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'upload|finaliz|convert|disk|pvc|error'
-kubectl -n longhorn-system get nodes.longhorn.io
 kubectl -n longhorn-system get volumes.longhorn.io
+kubectl -n labs get pods | rg 'Pending|ContainerCreating|Evicted'
 ```
 
-## Cleanup order (least disruptive first)
+## Cleanup order (least risk to most disruptive)
 
-1. Delete stale/failed upload artifacts and helper jobs.
-2. Delete stopped/completed stale lab workloads.
-3. Remove unused/old test images not referenced by templates.
-4. Clear temporary conversion data and orphaned PVCs.
-5. Re-run validation and monitor pressure trend.
+1. Delete stale failed/pending runtime pods.
+2. Delete stale DataVolumes/uploads no longer needed.
+3. Delete stopped lab records that should have auto-cleaned.
+4. Prune unused/old VM images not used by active templates.
+5. Prune orphaned `ctsvc-*` services and stale temporary artifacts.
+6. Expand storage if pressure persists.
 
-## Expansion steps
+## Expansion order
 
-### Node filesystem
+1. Expand node filesystem for kubelet/container runtime paths.
+2. Expand Longhorn backing disk capacity.
+3. Expand app PVC sizes (golden images/postgres/backend data).
+4. Rebalance workloads across nodes if one node is hot.
 
-1. Add/extend disk on node.
-2. Resize filesystem on host OS.
-3. Confirm `DiskPressure` clears.
+## Longhorn-specific guidance
 
-### PVC / StorageClass capacity
+- Keep lab disks on low replica count for ephemeral workloads when acceptable.
+- Keep golden image and clone classes aligned to avoid cross-class clone issues.
+- Monitor degraded/unknown node robustness before peak usage windows.
 
-1. Increase backing volume or storage pool.
-2. Expand PVC if class supports expansion.
-3. Verify bound capacity and free headroom.
+## Proactive controls
 
-### Longhorn
+- Keep automatic cleanup enabled in `setup.sh`.
+- Keep alerting active for 70/85/95 thresholds.
+- Add periodic report of top PVC consumers.
+- Reserve node headroom for launch bursts.
 
-1. Add node disk(s) to Longhorn.
-2. Confirm schedulable capacity and replica placement.
-3. Keep ephemeral lab clone class replica count low (for example `r1`) if acceptable.
+## Incident close criteria
 
-## Preventive controls
-
-- Keep automatic cleanup enabled.
-- Keep warning/critical/emergency alerts enabled.
-- Review top consumers and pending reasons weekly.
-- Keep a minimum headroom budget before large image ingest batches.
+- No node `DiskPressure` condition.
+- No PVC > 95% utilization.
+- New VM and container launches complete successfully.
+- Upload/finalization path completes without retries/timeouts.
 
 ## Related pages
 
-- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
-- [Operations Runbook](Operations-Runbook)
-- [Monitoring and Alerts](Monitoring-and-Alerts)
+- [Operations Runbook](Operations-Runbook.md)
+- [Error Catalog](Error-Catalog.md)
+- [Scaling and Quotas](Scaling-and-Quotas.md)

@@ -1,79 +1,81 @@
 # Template Best Practices
 
-Practical defaults for stable VM/container templates.
+Last reviewed: March 9, 2026.
 
-Last reviewed: March 6, 2026.
+Use these defaults to reduce failed launches and improve startup consistency.
 
 ## VM templates
 
 ### Sizing
 
-- Start with realistic minimum CPU/RAM per workload.
-- Avoid over-requesting resources to reduce pending incidents.
+- Start with smallest viable profile per OS.
+- Avoid oversizing defaults; bigger defaults increase pending incidents.
+- Keep enough node headroom for one additional emergency lab.
 
-Baseline examples:
+### Image/boot compatibility
 
-- Lightweight Linux lab: 2 vCPU / 2-4 GB RAM
-- General Windows lab: 2-4 vCPU / 4-8 GB RAM
+- Match OS image with template firmware/machine settings.
+- Validate one known-good boot after every image refresh.
+- Keep image conversion path consistent (avoid mixed/manual conversions).
 
 ### Network mode
 
-- Default to `bridge` unless isolation requires no egress.
-- Use `isolated`/`none` only when template does not need outbound deps.
+- Default to `bridge`.
+- Use `isolated`/`none` for offline training.
+- Use `unrestricted` only when required.
 
-### Disk and image
+### Warm pool and launch limits
 
-- Keep golden image clean and fully shut down before capture.
-- Use pre-clone warm pool for popular templates.
-
-### Idle timeout
-
-- Set explicit idle timeout aligned with session policy.
-- Validate idle prompt/cleanup behavior after template changes.
+- Use pre-clone pool for frequently used templates.
+- Set sensible `max_active_instances` per template to avoid noisy-neighbor impact.
 
 ## Container templates
 
 ### Sizing
 
-- Set CPU in full cores and memory based on observed steady-state + startup peak.
-- Keep request/limit decisions consistent across templates.
+- Set CPU/memory requests based on observed baseline.
+- Avoid burst-only sizing without requests.
+- Revisit limits after real user load data.
 
-### Readiness
+### Readiness rules
 
-- Prefer HTTP readiness checks when app has stable health endpoint.
-- Set expected status code and optional success path.
-- Tune startup timeout per app initialization behavior.
+- Prefer HTTP readiness for web apps.
+- Set expected status code and success path.
+- Tune startup timeout per image/app behavior.
 
-### Dependencies
+### Dependency checks
 
-- Use dependency checks for DB/redis/external services.
-- Ensure host:port checks reflect actual service DNS and ports.
+- Add DB/cache dependency checks (DNS+TCP).
+- Fail early instead of launching into degraded state.
 
-### Network mode
+### Runtime hardening
 
-- Use `bridge` default.
-- Move to `isolated`/`none` only for intentionally closed labs.
+- Enable `run_as_non_root` where image supports it.
+- Enable read-only root filesystem for compatible workloads.
+- Keep env/command overrides minimal and documented.
 
-### Security
+### Exposure/network
 
-- Enable non-root and read-only rootfs where image supports it.
-- Avoid unnecessary privileged patterns.
+- Prefer TLS-enabled ingress for user-facing apps.
+- Keep `bridge` network mode as default.
 
-## Concurrency and user experience
+## Universal defaults (VM + container)
 
-- Keep template concurrency limits aligned with node capacity.
-- Surface clear status transitions: queued -> building -> starting -> running.
-- Only enable connect when readiness is met.
+- Keep templates disabled until validation is complete.
+- Set idle timeout according to policy and cost profile.
+- Keep one-active-lab-per-user policy enabled.
+- Record a template owner and last validation date.
 
 ## Validation checklist before enabling template
 
-1. Start lab from clean user account.
-2. Verify status progression and time-to-running.
-3. Verify connect works on first attempt.
-4. Verify idle timeout prompt and deletion path.
-5. Verify restart/delete behavior.
+1. Launch succeeds on a fresh user session.
+2. Connect succeeds and app/OS is interactive.
+3. Status transitions are accurate (`Building` -> `Starting` -> `Running`).
+4. Idle timeout prompt appears on user + connect views.
+5. Delete path cleans pod/service/policy artifacts.
 
 ## Related pages
 
-- [Network Modes Reference](Network-Modes-Reference)
-- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP)
+- [Network Modes Reference](Network-Modes-Reference.md)
+- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP.md)
+- [Error Catalog](Error-Catalog.md)

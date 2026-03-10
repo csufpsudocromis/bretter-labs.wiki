@@ -1,94 +1,109 @@
 # Network Modes Reference
 
-This page documents VM/container template network modes, behavior, and recommended defaults.
+Last reviewed: March 9, 2026.
 
-Last reviewed: March 6, 2026.
+This page documents network mode behavior for VM and container templates.
 
-## Summary
-
-Network mode is applied per template at launch time.
-
-- VM templates support: `bridge`, `none`, `isolated`, `unrestricted` (`host` is treated as `unrestricted`)
-- Container templates support: `bridge`, `none`, `isolated`, `unrestricted`
-
-For `unrestricted`, no per-instance NetworkPolicy is enforced.
-
-## Mode behavior
+## Supported template modes
 
 ### `bridge` (recommended default)
 
 Behavior:
 
-- Ingress: app/connect ports allowed
-- Egress: DNS (53 TCP/UDP), HTTP (80), HTTPS (443)
+- Runtime pod keeps policy enforcement.
+- Egress allowed for DNS + HTTP/HTTPS only.
+- Ingress allowed for required app/console port.
 
-Best for:
+Use when:
 
-- Most web-based lab scenarios
-
-Risk:
-
-- Allows internet egress on 80/443 by design
+- Labs need internet/package access but should stay constrained.
 
 ### `isolated`
 
 Behavior:
 
-- Ingress: app/connect ports allowed
-- Egress: denied
+- Ingress still allowed for connect path.
+- Egress denied.
 
-Best for:
+Use when:
 
-- Strictly isolated labs with no outbound dependency
-
-Risk:
-
-- Apps needing package repos or external APIs will fail startup/runtime
+- Fully offline labs or strict outbound isolation.
 
 ### `none`
 
 Behavior:
 
-- Equivalent to isolated egress policy behavior in current implementation
+- Equivalent restrictive behavior to `isolated` for egress.
+- Ingress remains limited to connect/application port.
 
-Best for:
+Use when:
 
-- Explicit no-egress policy requirements
-
-Risk:
-
-- Same as isolated; external dependency checks fail unless disabled
+- You want explicit no-egress intent in template config.
 
 ### `unrestricted`
 
 Behavior:
 
-- Removes per-instance NetworkPolicy controls
+- Per-instance NetworkPolicy is not enforced for that lab.
+- Pod uses normal cluster networking with broad reachability.
 
-Best for:
+Use when:
 
-- Trusted/internal testing where strict egress policy is not needed
+- App requires broad east-west or custom outbound access.
 
 Risk:
 
-- Largest blast radius; bypasses egress restrictions
+- Highest blast radius; use sparingly.
 
-## Recommendations
+## VM legacy value mapping
 
-- Use `bridge` as the default for most templates.
-- Use `isolated`/`none` for high-control labs after verifying no external dependencies.
-- Reserve `unrestricted` for controlled admin/trusted environments only.
-- Document per-template network intent in template description.
+- Legacy VM template value `host` is normalized to `unrestricted`.
 
-## Validation commands
+## VM runner backend mode (platform-level)
+
+Set by `VM_NET_BACKEND` in `setup.sh`:
+
+- `user`: user-mode networking path
+- `tap-nat`: tap/NAT path (higher performance, more host coupling)
+
+This is separate from template `network_mode`; both affect final behavior.
+
+## Container exposure strategy interaction
+
+Container templates also choose exposure strategy:
+
+- `nodeport`
+- `ingress`
+
+Recommended production posture:
+
+- Prefer `ingress` with TLS for user-facing apps.
+- Use `nodeport` for internal-only/lab-network access patterns.
+
+## Recommended defaults
+
+- VM templates: `bridge`
+- Container templates: `bridge`
+- Elevate to `unrestricted` only when app requirements demand it.
+
+## Troubleshooting
+
+If a lab has no network access:
+
+1. Verify template `network_mode`.
+2. Verify generated NetworkPolicy for the pod.
+3. Verify DNS egress and node-level connectivity.
+
+Commands:
 
 ```bash
 kubectl -n labs get networkpolicy
-kubectl -n labs describe networkpolicy <policy-name>
-kubectl -n labs get pods -o wide | rg '^vm-|^ct-'
+kubectl -n labs describe networkpolicy
+kubectl -n labs get pods -o wide | rg '^vm-|^virt-launcher-|^ct-'
 ```
 
 ## Related pages
 
-- [Template Best Practices](Template-Best-Practices)
-- [Troubleshooting](Troubleshooting)
+- [Template Best Practices](Template-Best-Practices.md)
+- [Security and Auth](Security-and-Auth.md)
+- [Operations Runbook](Operations-Runbook.md)

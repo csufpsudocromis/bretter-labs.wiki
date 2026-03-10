@@ -1,53 +1,180 @@
 # Operations Runbook
 
-## Core health checks
+Last reviewed: March 9, 2026.
+
+## Baseline checks
+
+Confirm context/namespace first:
 
 ```bash
-kubectl -n labs get pods
-kubectl -n labs get deploy bretter-backend bretter-frontend
+kubectl config current-context
+kubectl get ns labs
+```
+
+Core platform checks:
+
+```bash
+kubectl -n labs get deploy bretter-backend bretter-frontend bretter-postgres
+kubectl -n labs get pods -o wide
 kubectl -n labs logs deploy/bretter-backend --tail=200
 kubectl -n labs logs deploy/bretter-frontend --tail=200
 ```
 
-## Rollout checks
+## VM and container workload visibility
+
+List only user runtime pods:
 
 ```bash
-kubectl -n labs rollout status deploy/bretter-backend
-kubectl -n labs rollout status deploy/bretter-frontend
+kubectl -n labs get pods | rg '^vm-|^virt-launcher-|^ct-'
+```
+
+Separate quick filters:
+
+```bash
+kubectl -n labs get pods | rg '^ct-'
+kubectl -n labs get pods | rg '^vm-|^virt-launcher-'
+```
+
+## Rollout verification
+
+```bash
+kubectl -n labs rollout status deploy/bretter-backend --timeout=300s
+kubectl -n labs rollout status deploy/bretter-frontend --timeout=300s
 kubectl -n labs get pods -o wide
 ```
 
-## Common issues
+If image-based runner changes were deployed, verify both nodes can pull/start:
 
-### Labs stuck in pending
+```bash
+kubectl -n labs get pods -o wide | rg 'vm-|virt-launcher|ct-'
+```
 
-- Check node allocatable CPU/memory and storage pressure.
-- Check scheduler events for `FailedScheduling` details.
-- Verify PVC availability and storage class health.
+## Post-deploy synthetic validation (manual)
+
+1. Login on a fresh browser profile.
+2. Start one VM lab and verify states progress to `Running`.
+3. Connect to VM and verify interactive session.
+4. Delete VM lab.
+5. Start one container lab and verify `Building -> Starting -> Running`.
+6. Connect to container app and verify app response.
+7. Confirm idle prompt appears on both user page and connect tab.
+8. Confirm deleting the running lab clears single-lab-limit message.
+
+## Quotas and scaling checks
+
+```bash
+kubectl -n labs get resourcequota bretter-runtime-quota -o yaml
+kubectl -n labs describe resourcequota bretter-runtime-quota
+kubectl -n labs get limitrange bretter-default-container-limits -o yaml
+```
+
+Admin UI checks:
+
+- `/admin/scaling-quotas` should load available namespaces.
+- Quota changes should apply to both VM and container starts.
+- When hit, users should receive quota detail (HTTP 429) or queued reason.
+
+## Common incidents and triage
+
+### CI guardrail run fails with missing `httpx`
+
+Symptom:
+
+- GitHub Actions guardrail job fails while loading `fastapi.testclient` with:
+  - `RuntimeError: ... requires the httpx package to be installed`
+
+Actions:
+
+1. Confirm the run is for latest `main`, not a historical commit.
+2. Re-trigger CI from current `main` head.
+3. Validate install/import step in workflow:
+
+```bash
+.venv/bin/pip install -r backend/requirements.txt pytest httpx
+.venv/bin/python -c "import httpx; from fastapi.testclient import TestClient"
+```
+
+### Labs stuck in pending/queued
+
+Check scheduler pressure and events:
+
+```bash
+kubectl -n labs get pods | rg 'Pending|ContainerCreating'
+kubectl -n labs describe pod <pod-name>
+kubectl describe nodes | rg -n 'DiskPressure|MemoryPressure|PIDPressure|Ready'
+```
+
+Typical causes:
+
+- Node resource pressure (CPU/memory/disk)
+- PVC/storage class scheduling failure
+- Namespace/team quota limits
 
 ### Upload appears stuck at 100%
 
-- This is often finalization/normalization time, not browser upload time.
-- Check backend logs for finalize task progress.
-- Confirm PVC free space and image conversion requirements.
+Usually browser upload is done and cluster finalization is still running.
 
-### Connect fails
+Checks:
 
-- Confirm app/API endpoints are reachable over HTTPS.
-- Validate connect session cookies are present.
-- Check backend and runner/container pod logs.
+```bash
+kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'upload|finaliz|convert|cdi|data volume|error'
+kubectl -n labs get pvc
+kubectl describe nodes | rg -n 'DiskPressure|imagefs|nodefs'
+```
 
-### Disk pressure alerts
+### Connect issues (blank page, proxy error, delayed connect)
 
-- Inspect node filesystem usage and PVC usage.
-- Clear stale images, stopped labs, and stale temp data.
-- Expand storage or rebalance workload if sustained high usage continues.
+Checks:
 
-## Quick validation after changes
+```bash
+kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'connect|proxy|websocket|token|origin|error'
+kubectl -n labs get svc | rg 'ct-|vm-|bretter'
+kubectl -n labs get endpoints | rg 'ct-|vm-'
+```
 
-1. Admin login succeeds on a new client/browser.
-2. Upload a test VM image and create/update a template.
-3. Launch one VM lab end-to-end.
-4. Launch one container lab end-to-end.
-5. Verify idle timeout prompt and cleanup behavior.
-6. Verify alert/error pages render and update.
+Common causes:
+
+- App/VM not ready yet (`Starting`)
+- Connect session cookie missing/expired
+- Backend cannot reach container service/pod endpoint
+
+### Storage pressure and disk alerts
+
+Checks:
+
+```bash
+kubectl -n labs get pvc
+kubectl describe nodes | rg -n 'DiskPressure|nodefs|imagefs'
+kubectl -n longhorn-system get nodes.longhorn.io
+kubectl -n longhorn-system get volumes.longhorn.io
+```
+
+If alerts indicate sustained high usage, clean stale labs/uploads and expand node storage.
+
+## Alerts and error log behavior
+
+`/admin/alerts-errors` behavior:
+
+- Alertmanager alerts are pulled from configured API URL.
+- Error log is capped at 10MB.
+- Oldest log lines are dropped when cap is reached.
+- UI shows 50 log entries per page with page navigation.
+- `Clear Error Log` truncates backend error logs.
+
+## Single active lab enforcement
+
+The platform enforces one active workload per user across VM + container starts.
+
+Expected user message:
+
+`You already have a virtual lab running. Delete the current lab before starting a new one.`
+
+If this persists unexpectedly, verify the user has no active VM/container instance records and no stuck runtime pods.
+
+## Related pages
+
+- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP.md)
+- [Error Catalog](Error-Catalog.md)
+- [Storage Capacity Playbook](Storage-Capacity-Playbook.md)
+- [Network Modes Reference](Network-Modes-Reference.md)
+- [LDAP Authentication](LDAP-Authentication.md)

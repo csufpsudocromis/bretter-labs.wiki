@@ -1,99 +1,85 @@
 # Connect Flow Deep Dive
 
-Container connect flow and token/cookie transitions.
+Last reviewed: March 9, 2026.
 
-Last reviewed: March 6, 2026.
+This page explains the VM/container connect path from login to active websocket proxy.
 
-## Flow summary
-
-1. User is authenticated by session cookie.
-2. UI requests one-time connect grant token.
-3. Browser opens connect URL.
-4. Backend consumes grant token and mints connect session cookie.
-5. HTTP proxy and websocket proxy use connect session cookie.
-6. Idle bridge script is injected for activity/prompt behavior.
-
-## Token and cookie model
-
-- Auth cookie: regular app session (`HttpOnly`)
-- Connect grant cookie: one-time, short-lived
-- Connect session cookie: short-lived session for connect path
-
-Grant cookie is deleted after session cookie issuance.
-
-## Sequence diagram
+## High-level flow
 
 ```mermaid
 sequenceDiagram
-  participant U as User Browser
-  participant FE as Frontend
-  participant BE as Backend API
-  participant CT as Container Pod Service
+  participant Browser
+  participant Frontend
+  participant Backend
+  participant DB as Postgres
+  participant Runtime as VM/Container Pod
 
-  U->>FE: Click Connect
-  FE->>BE: POST /user/containers/{id}/connect-token
-  BE-->>U: Set-Cookie blabs_connect_grant + connect_url
-  U->>BE: GET /user/containers/{id}/connect/
-  BE->>BE: consume grant token
-  BE-->>U: Set-Cookie blabs_connect_session (grant removed)
-  BE->>CT: Proxy HTTP request
-  CT-->>BE: App response
-  BE-->>U: Proxied app response (+ idle bridge script)
-  U->>BE: WS /user/containers/{id}/connect/{path}
-  BE->>CT: Upstream websocket
-  CT-->>U: Interactive stream
+  Browser->>Frontend: Click Connect
+  Frontend->>Backend: POST connect-token
+  Backend->>DB: Issue one-time grant token (short TTL)
+  Backend-->>Browser: Set grant cookie + connect URL
+
+  Browser->>Backend: GET /connect/... with grant cookie
+  Backend->>DB: Consume grant, issue connect session token
+  Backend-->>Browser: Set connect session cookie (path-scoped)
+
+  Browser->>Backend: WS/HTTP proxy calls with session cookie
+  Backend->>Runtime: Proxy traffic
+  Runtime-->>Backend: App/console stream
+  Backend-->>Browser: Streamed response
 ```
+
+## Token and cookie behavior
+
+- Auth session cookie: normal app API auth.
+- Connect grant cookie:
+  - One-time
+  - Short TTL
+  - Used only to mint connect session
+- Connect session cookie:
+  - Path-scoped to connect route
+  - Required for proxy/ws calls
+  - Expires by configured TTL
+
+## Expected endpoints
+
+- VM:
+  - `POST /user/pods/{id}/connect-token`
+  - `/user/pods/{id}/connect/{proxy_path}`
+- Container:
+  - `POST /user/containers/{id}/connect-token`
+  - `/user/containers/{id}/connect/{proxy_path}`
 
 ## Common failure points
 
-### Missing/expired connect cookie
-
-Typical error:
-
-- `missing connect token`
-- `invalid connect session`
-
-Action:
-
-- Re-open connect from user panel (new connect token issuance).
-
-### Upstream unavailable
-
-Typical error:
-
-- `container connect proxy failed: ...`
-
-Action:
-
-- Confirm container pod is running and app port is listening.
-- Confirm template port/protocol matches app.
-
-### Origin/scheme mismatch
-
-Symptoms:
-
-- Connect works intermittently
-- Browser console shows origin mismatch warnings
-
-Action:
-
-- Keep public scheme/host consistent across frontend/backend/access URLs.
-
-### Websocket handshake failures
-
-Action:
-
-- Check backend logs for websocket proxy errors.
-- Confirm session cookie still valid and attached on ws requests.
+1. Cookie not set/sent (scheme/origin mismatch)
+   - Symptom: invalid token/session errors.
+2. Grant token expired before first connect request
+   - Symptom: connect opens then fails quickly.
+3. Connect origin mismatch in postMessage bridge
+   - Symptom: repeated "unexpected origin" messages; idle bridge UI issues.
+4. Runtime service not ready
+   - Symptom: remote disconnected / blank page / connection refused.
+5. Session expired during long-running tab
+   - Symptom: websocket reconnect loops or auth errors.
 
 ## Verification commands
 
 ```bash
-kubectl -n labs logs deploy/bretter-backend --tail=500 | rg -i 'connect|proxy|websocket|token|cookie|error'
-kubectl -n labs get pods | rg '^ct-'
+kubectl -n labs logs deploy/bretter-backend --tail=500 | rg -i 'connect|grant|session|proxy|websocket|origin|invalid'
+kubectl -n labs get svc,endpoints | rg 'ctsvc-|vm-|virt-launcher-'
 ```
+
+## Hardening recommendations
+
+- Keep connect grant TTL short (for example, 120s).
+- Enforce HTTPS and secure cookies.
+- Restrict origin allowlists to approved domains/LAN ranges.
+- Use unique operation IDs and route-level observability for connect APIs.
+- Alert on repeated connect proxy failures and websocket handshake errors.
 
 ## Related pages
 
-- [Error Catalog](Error-Catalog)
-- [Troubleshooting](Troubleshooting)
+- [Security and Auth](Security-and-Auth.md)
+- [Error Catalog](Error-Catalog.md)
+- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP.md)

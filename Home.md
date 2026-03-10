@@ -1,62 +1,72 @@
 # Bretter Labs Wiki
 
-Use this page as the primary navigation index.
+This folder is the repository source for wiki pages.
 
-Last reviewed: March 6, 2026.
+GitHub wiki:
 
-## Audience Paths
+- https://github.com/csufpsudocromis/bretter-labs/wiki
 
-### Admin setup
+Last reviewed: March 9, 2026.
 
-Start here if you are deploying or configuring the platform for admins/users.
+## Audience paths
 
-1. [Getting Started](Getting-Started)
-2. [Deployment](Deployment)
-3. [Setup Script](Setup-Script)
-4. [Setup Environment Reference](Setup-Environment-Reference)
-5. [Configuration](Configuration)
-6. [Template Best Practices](Template-Best-Practices)
-7. [Network Modes Reference](Network-Modes-Reference)
-8. [Storage Capacity Playbook](Storage-Capacity-Playbook)
+- Admin setup: [Setup and Configuration](Setup-and-Configuration.md)
+- Operations/SRE: [Operations Runbook](Operations-Runbook.md)
+- Troubleshooting: [Error Catalog](Error-Catalog.md) + [Operations Runbook](Operations-Runbook.md)
+- Developer: [Connect Flow Deep Dive](Connect-Flow-Deep-Dive.md) + [Template Best Practices](Template-Best-Practices.md)
+- Security: [Security and Auth](Security-and-Auth.md) + [LDAP Authentication](LDAP-Authentication.md) + [Hardened Deployment Guide](Hardened-Deployment-Guide.md)
 
-### Operations/SRE
+## Core pages
 
-Use this path for health checks, incident response, rollout validation, and capacity planning.
+- [Architecture](../architecture.md)
+- [Production Architecture](Production-Architecture.md)
+- [Hardened Deployment Guide](Hardened-Deployment-Guide.md)
+- [Production Helm Values Reference](Production-Helm-Values-Reference.md)
+- [Operations Runbook](Operations-Runbook.md)
+- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP.md)
+- [Error Catalog](Error-Catalog.md)
+- [Network Modes Reference](Network-Modes-Reference.md)
+- [Storage Capacity Playbook](Storage-Capacity-Playbook.md)
+- [Connect Flow Deep Dive](Connect-Flow-Deep-Dive.md)
+- [Template Best Practices](Template-Best-Practices.md)
+- [VM Image Formats](VM-Image-Formats.md)
+- [Container Labs](Container-Labs.md)
+- [Scaling and Quotas](Scaling-and-Quotas.md)
+- [Security and Auth](Security-and-Auth.md)
+- [LDAP Authentication](LDAP-Authentication.md)
+- [Pentest Plan and Checklist](Pentest-Plan-and-Checklist.md)
+- [Setup and Configuration](Setup-and-Configuration.md)
 
-1. [Operations Runbook](Operations-Runbook)
-2. [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP)
-3. [Monitoring and Alerts](Monitoring-and-Alerts)
-4. [Storage Capacity Playbook](Storage-Capacity-Playbook)
-5. [Error Catalog](Error-Catalog)
-6. [Backup and Restore](Backup-and-Restore)
-7. [Upgrade and Rollback](Upgrade-and-Rollback)
-8. [Disaster Recovery](Disaster-Recovery)
+## Current platform snapshot
 
-### Troubleshooting
+- Kubernetes-native VM and container lab orchestration
+- Cookie-based auth, short-lived connect grant/session cookies, and enforced session TTL
+- RBAC roles and permissions for admin/API paths
+- Optional OIDC SSO login flow (authorization code + PKCE)
+- Optional LDAP auth fallback configured in `/admin/settings/ldap`
+- One active lab per user enforced server-side (VM + container)
+- Namespace-based scaling and quota controls in `/admin/scaling-quotas`
+- Default ingress NetworkPolicies with explicit app allow rules
+- Error log cap/rotation at 10MB with paging (50 entries/page)
 
-Use this path when users report startup/connect/upload failures.
+## Architecture diagram
 
-1. [Troubleshooting](Troubleshooting)
-2. [Error Catalog](Error-Catalog)
-3. [Connect Flow Deep Dive](Connect-Flow-Deep-Dive)
-4. [Storage and Image Pipeline](Storage-and-Image-Pipeline)
-5. [Storage Capacity Playbook](Storage-Capacity-Playbook)
-6. [VM Lifecycle and Status](VM-Lifecycle-and-Status)
+```mermaid
+flowchart LR
+  U[User Browser]
+  FE[Frontend (React/Vite)]
+  BE[Backend (FastAPI)]
+  DB[(Postgres + Alembic)]
+  K8S[Kubernetes API]
+  VM[VM Runner Pods]
+  CT[Container Lab Pods]
+  ST[(PVC and StorageClass)]
 
-### Developer
-
-Use this path for implementation details, APIs, and behavior references.
-
-1. [Development](Development)
-2. [Architecture](Architecture)
-3. [API Reference](API-Reference)
-4. [Connect Flow Deep Dive](Connect-Flow-Deep-Dive)
-5. [Template Best Practices](Template-Best-Practices)
-6. [Network Modes Reference](Network-Modes-Reference)
-
-## Quick links
-
-- [Screenshots and Diagrams](Screenshots-and-Diagrams)
-- [Usage](Usage)
-- [VM Image Formats](VM-Image-Formats)
-- [Storage and Image Pipeline](Storage-and-Image-Pipeline)
+  U --> FE
+  FE --> BE
+  BE --> DB
+  BE --> K8S
+  K8S --> VM
+  K8S --> CT
+  K8S --> ST
+```

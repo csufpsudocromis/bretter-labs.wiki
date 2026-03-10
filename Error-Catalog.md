@@ -1,178 +1,206 @@
 # Error Catalog
 
-This page maps common UI/API errors to root causes and direct fix steps.
+Last reviewed: March 9, 2026.
 
-Last reviewed: March 6, 2026.
+Use this page for exact UI/API errors and first-response fixes.
 
-## Startup, connect, and upload errors
+## Login and auth
 
-### `{"detail":"container connect proxy failed: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))"}`
-
-Where seen:
-
-- User connect tab or API response while opening container lab
+### `Login failed`
 
 Likely causes:
 
-- Target container process exited/crashed
-- Service endpoint exists but app is not actually accepting connections yet
-- Protocol mismatch (HTTP vs HTTPS upstream)
+- Missing frontend origin in CORS allowlist
+- HTTPS cookie flags enabled but request is HTTP
+- Session cookie domain/origin mismatch
 
-Fix steps:
-
-1. Check container pod status and restart count.
-2. Check backend connect proxy logs.
-3. Verify template port and readiness settings match the app.
-4. Retry after status is `Running` (not `Starting`).
-
-Verify:
+Checks:
 
 ```bash
-kubectl -n labs get pods | rg '^ct-'
-kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'container connect proxy|upstream|websocket|error'
+kubectl -n labs logs deploy/bretter-backend --tail=300 | rg -i 'login|auth|cors|cookie|forbidden|unauthorized'
 ```
+
+Fix:
+
+- Add correct frontend origin to `BLABS_CORS_ALLOWED_ORIGINS`
+- Keep scheme/origin consistent (`https://...`)
+- Re-run deployment and test in a fresh browser profile
+
+## VM/image ingest
 
 ### `failed to normalize image format`
 
-Where seen:
-
-- `/admin/images` upload flow
-
 Likely causes:
 
-- Unsupported/corrupt source image
-- Source file extension does not match actual disk format
+- Unsupported extension/format
+- Conversion tool missing in runtime path
+- Corrupt or partial upload
 
-Fix steps:
+Fix:
 
-1. Validate source image with `qemu-img info`.
-2. Re-export or re-convert image from source hypervisor.
-3. Re-upload after validation.
-
-Verify:
-
-```bash
-qemu-img info <image-file>
-kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'normalize|convert|upload|error'
-```
+- Use supported formats (`.vhd`, `.vhdx`, `.qcow`, `.qcow2`, `.vdi`)
+- Re-upload image and check backend convert logs
+- Verify node disk free space
 
 ### `failed to convert qcow to raw`
 
-Where seen:
+Likely causes:
 
-- VM image finalization
+- `qemu-img` failure from invalid qcow file
+- No disk space on conversion path
+
+Checks:
+
+```bash
+kubectl -n labs logs deploy/bretter-backend --tail=500 | rg -i 'qemu-img|convert|qcow|raw|space|error'
+kubectl describe nodes | rg -n 'DiskPressure|nodefs|imagefs'
+```
+
+### VM boot errors: `No bootable device`, `grub>`, `grub rescue>`
 
 Likely causes:
 
-- Disk full on node/PVC
-- Corrupted qcow/qcow2 source
+- Wrong firmware/machine type for guest OS
+- Source image not generalized/bootable
+- Incomplete conversion chain
 
-Fix steps:
+Fix:
 
-1. Check nodefs/PVC free space.
-2. Validate image integrity.
-3. Re-run upload/finalize.
+- Verify OS template settings (EFI + machine type)
+- Re-import known-good image
+- Validate template network/boot config before enabling for users
 
-Verify:
+## Storage and scheduling
 
-```bash
-kubectl -n labs get pvc
-kubectl describe nodes | rg -n 'DiskPressure|nodefs|imagefs'
-kubectl -n labs logs deploy/bretter-backend --tail=400 | rg -i 'convert|qcow|raw|error'
-```
-
-### `You already have a virtual lab running. Delete the current lab before starting a new one.`
-
-Where seen:
-
-- User start flow for VM/container templates
+### `A PVC in namespace labs is above 95% usage`
 
 Meaning:
 
-- Single active lab policy blocked a second launch
+- Storage use exceeded alert threshold. New labs/uploads can fail or stall.
 
-Fix steps:
+Immediate action order:
 
-1. Delete the existing running/pending lab.
-2. Start a new lab after cleanup completes.
+1. Delete stale labs/uploads.
+2. Prune old images not in use.
+3. Expand PVC/underlying node storage.
 
-Verify:
+Checks:
 
 ```bash
-kubectl -n labs get pods | rg '^vm-|^virt-launcher-|^ct-'
+kubectl -n labs get pvc
+kubectl -n labs describe pvc
+kubectl describe nodes | rg -n 'DiskPressure|nodefs|imagefs'
 ```
 
-### Status stuck as `Pending` with reason `waiting for available resources`
-
-Where seen:
-
-- User running lab status
+### Labs stuck in `Pending` or `Starting`
 
 Likely causes:
 
-- CPU/memory/nodefs pressure
-- Template/cluster concurrency limit reached
+- CPU/RAM quota exhaustion
+- Node pressure
+- Pending PVC attach/provision
 
-Fix steps:
-
-1. Check scheduler events and node pressure.
-2. Reduce active workloads or increase cluster capacity.
-
-Verify:
+Checks:
 
 ```bash
-kubectl -n labs get pods
+kubectl -n labs get pods | rg 'Pending|ContainerCreating'
 kubectl -n labs describe pod <pod-name>
-kubectl describe nodes | rg -n 'Pressure|Allocatable|Capacity'
+kubectl -n labs get resourcequota
 ```
 
-### `/admin/settings/storage`: `StorageClass <name> lookup failed: Forbidden`
+## Connect path
 
-Where seen:
-
-- Storage validation tile
-
-Likely cause:
-
-- Backend service account lacks permission to read StorageClass objects
-
-Fix steps:
-
-1. Grant cluster role for `storageclasses` get/list/watch.
-2. Re-check storage validation page.
-
-Verify:
-
-```bash
-kubectl auth can-i get storageclasses --as=system:serviceaccount:labs:default
-kubectl get storageclass
-```
-
-### Connect page shows `invalid token`
-
-Where seen:
-
-- Login/connect flows
+### `container connect proxy failed: ('Connection aborted.', RemoteDisconnected(...))`
 
 Likely causes:
 
-- Expired or missing auth/connect cookies
-- Frontend/backend URL scheme mismatch
+- Container app not ready yet
+- Service/endpoints not ready
+- Upstream closed before first response
 
-Fix steps:
-
-1. Re-login in a fresh browser tab.
-2. Confirm app/API use same host/scheme expectations.
-3. Confirm cookie security/samesite config for your deployment path.
-
-Verify:
+Checks:
 
 ```bash
-kubectl -n labs logs deploy/bretter-backend --tail=300 | rg -i 'invalid token|auth|cookie|connect'
+kubectl -n labs get svc,endpoints | rg 'ctsvc-|ct-'
+kubectl -n labs logs deploy/bretter-backend --tail=500 | rg -i 'connect proxy|remote|disconnect|timeout'
+```
+
+### Repeated console warning: `Received message from unexpected origin ...`
+
+Meaning:
+
+- Connect frame/postMessage origin mismatch between allowed origins and actual connect origin.
+
+Fix:
+
+- Allow both expected app/connect origins in backend allowlist and frontend bridge checks.
+
+### `This application requires a secure connection (HTTPS)`
+
+Meaning:
+
+- App or middleware rejects plain HTTP.
+
+Fix:
+
+- Use HTTPS connect URLs only.
+- Ensure TLS termination and forwarded proto headers are correct.
+
+## API/schema operations
+
+### `StorageClass <name> lookup failed: Forbidden`
+
+Meaning:
+
+- Backend service account does not have permissions for storageclass reads.
+
+Fix:
+
+- Add minimal RBAC read permission on `storageclasses` if validation endpoint needs it.
+
+### Duplicate OpenAPI operation ID warnings
+
+Meaning:
+
+- Route decorators share operation IDs.
+
+Fix:
+
+- Set unique `operation_id` values per route and add CI check.
+
+## CI/automation
+
+### `starlette.testclient module requires the httpx package to be installed`
+
+Meaning:
+
+- Test environment did not install `httpx` in the virtual environment used by `scripts/ci_guardrails.sh`.
+
+Fix:
+
+- Ensure CI install step includes `httpx` explicitly.
+- Confirm with:
+
+```bash
+.venv/bin/python -c "import httpx; from fastapi.testclient import TestClient"
+```
+
+Operational note:
+
+- Re-running a failed historical workflow run may still fail because it executes the old commit.
+- Trigger a fresh run from latest `main`.
+
+## Quick triage bundle
+
+```bash
+kubectl -n labs get pods -o wide
+kubectl -n labs get events --sort-by=.lastTimestamp | tail -n 80
+kubectl -n labs logs deploy/bretter-backend --tail=400
+kubectl -n labs logs deploy/bretter-frontend --tail=200
 ```
 
 ## Related pages
 
-- [Troubleshooting](Troubleshooting)
-- [Connect Flow Deep Dive](Connect-Flow-Deep-Dive)
-- [Storage Capacity Playbook](Storage-Capacity-Playbook)
+- [Operations Runbook](Operations-Runbook.md)
+- [Storage Capacity Playbook](Storage-Capacity-Playbook.md)
+- [Connect Flow Deep Dive](Connect-Flow-Deep-Dive.md)

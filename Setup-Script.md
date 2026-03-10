@@ -66,7 +66,7 @@ Optional:
 ### Pin control node and external host
 
 ```bash
-CONTROL_NODE=cbekube1 NODE_EXTERNAL_HOST=10.68.49.250 ./scripts/setup.sh
+CONTROL_NODE=<CONTROL_NODE_NAME> NODE_EXTERNAL_HOST=<NODE_EXTERNAL_HOST_OR_FQDN> ./scripts/setup.sh
 ```
 
 ### Push tagged images and deploy

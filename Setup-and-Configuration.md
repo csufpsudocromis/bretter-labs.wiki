@@ -1,6 +1,6 @@
 # Setup and Configuration
 
-Last reviewed: March 9, 2026.
+Last reviewed: March 16, 2026.
 
 ## Quick install
 
@@ -21,6 +21,8 @@ Core:
 - `NAMESPACE` (default `labs`)
 - `HELM_RELEASE_NAME` (default `bretter-labs`)
 - `HELM_CHART_DIR` (default `deploy/helm`)
+- `SETUP_PHASES` (default `prereqs,deploy,postdeploy`, or `all`)
+- `SETUP_DRY_RUN` (default `0`)
 - `CONTROL_NODE`
 - `NODE_EXTERNAL_HOST`
 - `PUBLIC_SCHEME` (`https` recommended)
@@ -33,14 +35,27 @@ Storage:
 - `BACKEND_DATA_HOSTPATH`
 - `POSTGRES_DATA_HOSTPATH`
 
+Images:
+
+- `BACKEND_IMAGE`
+- `FRONTEND_IMAGE`
+- `RUNNER_IMAGE`
+- `ALLOW_MUTABLE_IMAGE_TAGS` (default `0`; production should stay `0`)
+- `PRUNE_BOOTSTRAP_ADMIN_ENV` (default `1`; removes bootstrap admin secret env from running backend deployment after initial rollout)
+
 Auth/session/cors:
 
-- `BLABS_AUTH_COOKIE_TTL_SECONDS`
-- `BLABS_CONNECT_GRANT_TTL_SECONDS`
-- `BLABS_CONNECT_SESSION_TTL_SECONDS`
-- `BLABS_AUTH_COOKIE_SECURE`, `BLABS_CONNECT_COOKIE_SECURE`
-- `BLABS_CORS_ALLOWED_ORIGINS`
-- `BLABS_CORS_ALLOWED_ORIGIN_REGEX`
+- `ADMIN_BOOTSTRAP_PASSWORD`
+- `BACKEND_NODEPORT_ENABLED` (default `0`, keep disabled for hardened deployments)
+- `CORS_ENTERPRISE_PROFILE`
+- `CORS_ALLOWED_ORIGINS`
+- `CORS_ALLOWED_METHODS`
+- `CORS_ALLOWED_HEADERS`
+- `CORS_ALLOWED_ORIGIN_REGEX` (non-enterprise mode only)
+- `AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS`
+- `AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS`
+- `AUTH_LOGIN_LOCKOUT_SECONDS`
+- `SECRETS_ENCRYPTION_KEY` (recommended in production)
 
 OIDC/SSO:
 
@@ -68,12 +83,24 @@ Monitoring/ops:
 - `ENABLE_AUTOCLEANUP`
 - `AUTOCLEANUP_NODEFS_WARN_PCT`, `AUTOCLEANUP_NODEFS_CRITICAL_PCT`, `AUTOCLEANUP_NODEFS_EMERGENCY_PCT`
 - `AUTOCLEANUP_PVC_WARN_PCT`, `AUTOCLEANUP_PVC_CRITICAL_PCT`, `AUTOCLEANUP_PVC_EMERGENCY_PCT`
+- `METRICS_SERVER_INSECURE_TLS` (default `0`; dev-only override)
+- `METRICS_SERVER_VERSION` (default `v0.8.1`; used to pin manifest URL)
+- `ENABLE_ADMISSION_POLICIES` (default `1`)
+- `INSTALL_KYVERNO` (default `1`)
+- `KYVERNO_NAMESPACE`, `KYVERNO_RELEASE_NAME`, `KYVERNO_CHART_VERSION` (default `v3.7.1`)
+- `MONITORING_CHART_VERSION` (default `v82.10.4`)
+- `ENABLE_KUBELET_SERVING_CSR_AUTOAPPROVAL`
+- `KUBELET_SERVING_CSR_AUTOAPPROVAL_SCHEDULE`
+- `RUN_POST_DEPLOY_API_HEALTH_CHECK`
+- `POST_DEPLOY_API_HEALTH_TIMEOUT_SECONDS`
 - `RUN_POST_DEPLOY_SYNTHETIC_CHECK`
+- `SYNTHETIC_CHECK_USERNAME`, `SYNTHETIC_CHECK_PASSWORD`
 
 External secrets (optional):
 
 - `USE_EXTERNAL_SECRETS`
 - `EXTERNAL_SECRETS_NAMESPACE`, `EXTERNAL_SECRETS_RELEASE_NAME`
+- `EXTERNAL_SECRETS_CHART_VERSION` (default `v2.1.0`)
 - `EXTERNAL_SECRETS_STORE_NAME`
 - Vault settings (`VAULT_ADDR`, `VAULT_K8S_ROLE`, `VAULT_KV_MOUNT`, secret keys)
 
@@ -81,11 +108,13 @@ External secrets (optional):
 
 ```bash
 NAMESPACE=labs \
+SETUP_PHASES=all \
 NODE_EXTERNAL_HOST=<NODE_EXTERNAL_HOST_OR_FQDN> \
 PUBLIC_SCHEME=https \
 TLS_ENABLED=1 \
 VM_STORAGE_CLASS=longhorn-r1 \
-BLABS_CORS_ALLOWED_ORIGINS="https://<UI_HOST>:30073,https://labs.example.edu" \
+CORS_ENTERPRISE_PROFILE=1 \
+CORS_ALLOWED_ORIGINS="https://<UI_HOST>:30073,https://labs.example.edu" \
 ENABLE_MONITORING=1 \
 ./scripts/setup.sh
 ```
@@ -102,6 +131,21 @@ ENABLE_MONITORING=1 \
 ## Notes
 
 - Runtime settings page is read-only by design.
+- `ADMIN_BOOTSTRAP_PASSWORD` is only used when no admin user exists; generated random bootstrap secret is one-time and force-reset on first login.
+- Backend startup is fail-fast if no admin user exists and `ADMIN_BOOTSTRAP_PASSWORD` is empty.
+- By default, setup prunes `BLABS_ADMIN_DEFAULT_PASSWORD` from the backend deployment after rollout to avoid long-lived bootstrap secrets in pod specs.
+- Generated bootstrap secrets are written to `~/.config/bretter-labs/bootstrap-admin-<timestamp>.txt` (`600`).
+- Enterprise CORS (`CORS_ENTERPRISE_PROFILE=1`) requires explicit `CORS_ALLOWED_ORIGINS`, blocks `CORS_ALLOWED_ORIGIN_REGEX`, and disallows wildcard methods/headers.
+- Default image policy rejects mutable refs (for example `:latest`); use immutable tags/digests, or set `ALLOW_MUTABLE_IMAGE_TAGS=1` for explicit dev-only override.
+- Setup no longer falls back to `:latest` when `VERSION` is invalid; fix `VERSION` or set explicit immutable image refs.
+- Production values (`deploy/helm/values-production.yaml`) are digest-pinned and CI-enforced for backend/frontend/runner image refs.
+- Setup phases can be run independently via `SETUP_PHASES` (`prereqs`, `deploy`, `postdeploy`, or `all`).
+- `SETUP_DRY_RUN=1` performs validation and phase planning without cluster/package changes.
+- Production metrics-server should run with `METRICS_SERVER_INSECURE_TLS=0`; use kubelet serving certs with valid SANs (the setup-installed CSR approver helps with future kubelet-serving cert rotation).
+- Post-deploy API smoke validation now checks `https://<NODE_EXTERNAL_HOST>:30073/api/health` (or `http://...` when `PUBLIC_SCHEME=http`).
+- If setup generated a new bootstrap admin secret and `SYNTHETIC_CHECK_PASSWORD` is not set, setup auto-disables the authenticated synthetic check to avoid login failures against existing admin credentials.
+- To run synthetic validation on existing deployments, set `SYNTHETIC_CHECK_PASSWORD` explicitly (and `SYNTHETIC_CHECK_USERNAME` if not `admin`).
+- When admission policies are enabled, setup installs/applies Kyverno policies that enforce immutable tags, non-root security context, dropped capabilities, and CPU/memory requests+limits for labeled Bretter core workloads.
 - Storage settings page supports clearing overrides back to env defaults.
 - Login background should be hosted locally (`/user/site-assets/...`) for reliability.
 - LDAP requires backend schema migration `0018` and current frontend bundle to render settings tile.
@@ -109,6 +153,7 @@ ENABLE_MONITORING=1 \
 ## Related pages
 
 - [Production Architecture](Production-Architecture)
+- [Production Readiness Checklist](Production-Readiness-Checklist)
 - [Hardened Deployment Guide](Hardened-Deployment-Guide)
 - [Operations Runbook](Operations-Runbook)
 - [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP)

@@ -1,6 +1,6 @@
 # Post-Deploy Validation SOP
 
-Last reviewed: March 9, 2026.
+Last reviewed: March 16, 2026.
 
 Run this after every deployment before closing the change.
 
@@ -20,12 +20,14 @@ Validates:
 kubectl -n labs rollout status deploy/bretter-backend --timeout=300s
 kubectl -n labs rollout status deploy/bretter-frontend --timeout=300s
 kubectl -n labs get pods -o wide
+curl -skf https://<NODE_EXTERNAL_HOST>:30073/api/health
 ```
 
 Fail if:
 
 - Any control-plane deployment is unavailable.
 - Pods are crashlooping or not ready.
+- `/api/health` does not return `{"status":"ok"}`.
 
 ## Phase 2: Synthetic job (preferred)
 
@@ -40,6 +42,19 @@ Pass criteria:
 
 - Job completes successfully.
 - Logs include end-to-end success markers for VM/container paths.
+
+Notes:
+
+- Setup auto-disables synthetic validation when it generated a fresh bootstrap admin secret and no `SYNTHETIC_CHECK_PASSWORD` was supplied.
+- For existing deployments, run authenticated synthetic validation with explicit credentials:
+
+```bash
+SETUP_PHASES=postdeploy \
+RUN_POST_DEPLOY_SYNTHETIC_CHECK=1 \
+SYNTHETIC_CHECK_USERNAME=admin \
+SYNTHETIC_CHECK_PASSWORD='<EXISTING_ADMIN_PASSWORD>' \
+./scripts/setup.sh
+```
 
 ## Phase 3: Manual UI validation
 

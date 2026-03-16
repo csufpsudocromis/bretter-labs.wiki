@@ -1,22 +1,25 @@
 # Hardened Deployment Guide
 
-Last reviewed: March 9, 2026.
+Last reviewed: March 16, 2026.
 
 Use this as a production hardening checklist for Bretter Labs.
 
 ## 1) Restrict CORS
 
-Set explicit origins and avoid broad wildcards.
+Use enterprise CORS mode with an explicit allowlist.
 
 ```bash
+BLABS_CORS_ENTERPRISE_PROFILE=1
 BLABS_CORS_ALLOWED_ORIGINS="https://labs.example.edu,https://<UI_HOST>:30073"
-BLABS_CORS_ALLOWED_ORIGIN_REGEX="^https://([a-z0-9-]+\.)*example\.edu(:[0-9]+)?$"
+BLABS_CORS_ALLOWED_METHODS="GET,POST,PUT,PATCH,DELETE,OPTIONS"
+BLABS_CORS_ALLOWED_HEADERS="Accept,Content-Type,Authorization"
 ```
 
 Rules:
 
 - Include the exact frontend origin(s).
-- Prefer explicit list + constrained regex.
+- Do not set `BLABS_CORS_ALLOWED_ORIGIN_REGEX` in enterprise mode.
+- Do not use wildcard methods/headers in enterprise mode.
 - Keep CORS changes versioned in deployment config.
 
 ## 2) Enforce secure cookie/session settings
@@ -73,13 +76,13 @@ Runner pods may have different requirements; keep that exception explicit and do
 
 Recommended:
 
-- Namespace default deny (ingress + egress)
-- Explicit allow rules only for required paths:
-  - frontend -> backend
-  - backend -> Postgres
-  - backend -> kube-apiserver
+- Namespace default deny ingress
+- Explicit egress restrictions for core services:
+  - frontend proxy -> backend (`/api`, `/auth`, `/user`)
+  - backend -> Postgres + namespace-local runtime paths
   - DNS egress
-  - runtime connect paths
+  - backend outbound TLS (`tcp/443`) for API/registry integrations
+- Keep backend direct NodePort disabled (`BACKEND_NODEPORT_ENABLED=0`) unless explicitly needed for dev break-glass.
 
 Quick check:
 
@@ -87,6 +90,11 @@ Quick check:
 kubectl -n labs get networkpolicy
 kubectl -n labs describe networkpolicy
 ```
+
+Expected egress policies:
+
+- `bretter-frontend-restrict-egress`
+- `bretter-backend-restrict-egress`
 
 ## 6) Ingress hardening (optional mTLS)
 
@@ -137,6 +145,31 @@ kubectl -n labs get jobs --sort-by=.metadata.creationTimestamp | tail -n 10
 - Container launch/connect/delete path passes.
 - Idle timeout prompt appears on user page and connect page.
 - `kubectl get events` shows no new recurring failure patterns.
+
+## 11) Kubelet serving cert and metrics TLS posture
+
+Keep kubelet metrics scraping in strict TLS mode:
+
+- Run with `METRICS_SERVER_INSECURE_TLS=0` in production.
+- Enable kubelet serving cert bootstrap (`serverTLSBootstrap: true`) so certificates include valid node SANs.
+- Keep kubelet-serving CSR approval automated (`ENABLE_KUBELET_SERVING_CSR_AUTOAPPROVAL=1`) or enforce an equivalent signed approval process.
+- Verify metrics-server has no `--kubelet-insecure-tls` arg and `kubectl top nodes` returns data.
+
+## 12) Runtime proxy TLS posture
+
+- Keep `BLABS_VM_CONNECT_INSECURE_TLS=0` and `BLABS_CONTAINER_CONNECT_INSECURE_TLS=0` in production.
+- Enable the insecure toggles only for local/dev clusters that cannot provide valid upstream certificates.
+- Frontend reverse proxy should validate backend TLS (`proxy_ssl_verify on`) using the mounted trust bundle; avoid `proxy_ssl_verify off`.
+
+## 13) Admission policy enforcement (Kyverno)
+
+- Enable `ENABLE_ADMISSION_POLICIES=1` (default) in hardened environments.
+- Keep `INSTALL_KYVERNO=1` so setup can install/upgrade Kyverno before policy apply.
+- Enforced Bretter core workloads are validated for:
+  - immutable image tags (no `:latest` / `:edge`)
+  - non-root + RuntimeDefault seccomp
+  - `allowPrivilegeEscalation=false` + dropped capabilities
+  - explicit CPU/memory requests and limits
 
 ## Related pages
 

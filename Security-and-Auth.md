@@ -1,6 +1,6 @@
 # Security and Auth
 
-Last reviewed: March 9, 2026.
+Last reviewed: March 16, 2026.
 
 ## Authentication model
 
@@ -8,6 +8,16 @@ Last reviewed: March 9, 2026.
 - `/auth/login` sets auth cookie and returns user profile metadata.
 - `/auth/logout` revokes server token and clears auth cookie.
 - Optional LDAP authentication can be configured in `/admin/settings/ldap` (local auth attempted first, then LDAP).
+
+Bootstrap admin behavior:
+
+- Username defaults to `admin`.
+- Setup uses a one-time bootstrap secret (generated random unless `ADMIN_BOOTSTRAP_PASSWORD` is set).
+- Bootstrap secret is only used when no admin user exists.
+- Generated bootstrap secret is written to `~/.config/bretter-labs/bootstrap-admin-<timestamp>.txt` (`600`).
+- Backend startup fails fast if no admin user exists and no bootstrap secret is configured.
+- First login requires password reset (`force_password_change=true`).
+- Setup synthetic validation requires explicit `SYNTHETIC_CHECK_PASSWORD` on existing deployments; when setup generates a bootstrap secret and no synthetic password is provided, synthetic validation is auto-skipped.
 
 Default cookie names:
 
@@ -29,6 +39,12 @@ Security properties:
 - Grant token is one-time use.
 - Grant/session cookies are path-scoped to connect routes.
 - Session TTL is server-enforced.
+- Session and connect tokens are hashed before database storage (raw token values are not persisted).
+
+## Internal API proxy TLS
+
+- Frontend proxies `/api`, `/auth`, and `/user` to backend over TLS when certs are mounted.
+- Backend certificate validation is enabled in the frontend proxy path (no insecure skip-verify fallback in hardened mode).
 
 ## RBAC model
 
@@ -75,22 +91,37 @@ Notes:
 - Use `ldaps://` in production where possible.
 - Keep skip-verify disabled unless troubleshooting non-production cert issues.
 - LDAP settings changes are dynamic in DB config; backend restart is not required after save.
+- LDAP bind password and SSO client secret are write-only in admin APIs and are not returned by read endpoints.
+- If `BLABS_SECRETS_ENCRYPTION_KEY` is configured, these stored secrets are encrypted at rest.
+
+## Login rate limiting and audit events
+
+- Login failures are rate-limited by backend settings:
+  - `BLABS_AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS` (default `5`)
+  - `BLABS_AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS` (default `300`)
+  - `BLABS_AUTH_LOGIN_LOCKOUT_SECONDS` (default `300`)
+- Successful and failed login/logout/SSO callback events are logged with source, username, and request IP.
 
 ## CORS and login origin policy
 
 If login/API calls must work from LAN IPs and campus domains, set explicit allowed UI origins.
+For hardened deployments, use enterprise CORS mode.
 
 Examples:
 
 ```bash
+BLABS_CORS_ENTERPRISE_PROFILE=1
 BLABS_CORS_ALLOWED_ORIGINS="https://<UI_HOST>:30073,https://labs.example.edu"
-BLABS_CORS_ALLOWED_ORIGIN_REGEX="^https://([a-z0-9-]+\\.)?example\\.edu(:[0-9]+)?$"
+BLABS_CORS_ALLOWED_METHODS="GET,POST,PUT,PATCH,DELETE,OPTIONS"
+BLABS_CORS_ALLOWED_HEADERS="Accept,Content-Type,Authorization"
 ```
 
 Notes:
 
-- Include the **frontend origin** (for example `:30073`), not only API origin (`:30080`).
+- Include the **frontend origin** (for example `:30073`, where `/api` is proxied).
 - Keep `BLABS_AUTH_COOKIE_SECURE=1` and `BLABS_CONNECT_COOKIE_SECURE=1` when using HTTPS.
+- In enterprise mode, `BLABS_CORS_ALLOWED_ORIGIN_REGEX` is not allowed.
+- In non-enterprise mode, regex-based origins remain available for dev/legacy compatibility.
 
 ## API docs exposure
 

@@ -1,96 +1,40 @@
 # Upgrade and Rollback
 
-This page defines the safe upgrade sequence and fallback path.
+Last reviewed: March 16, 2026.
 
-## Pre-upgrade checklist
+## Quick path
 
-1. Confirm backup completed and is restorable.
-2. Confirm no critical alerts are active.
-3. Confirm free storage headroom and no DiskPressure.
-4. Record currently running image tags.
+1. Back up database and current values.
+2. Validate target production profile:
 
 ```bash
-NS=labs
-kubectl -n "$NS" get deploy bretter-backend bretter-frontend -o jsonpath='{range .items[*]}{.metadata.name}{"="}{.spec.template.spec.containers[0].image}{"\n"}{end}'
-kubectl -n "$NS" get pods -o wide
-kubectl -n "$NS" get events --sort-by=.lastTimestamp | tail -n 80
+python3 scripts/validate_production_profile.py --strict \
+  -f deploy/helm/values-production.yaml \
+  -f deploy/helm/values-prod-site.yaml
 ```
 
-## Preferred upgrade path
-
-Use pinned image tags and rerun `scripts/setup.sh` with explicit values.
-
-- backend image tag
-- frontend image tag
-- runner image tag
-- setup env profile
-
-If changing manifests manually, update deployment images directly:
+3. Deploy:
 
 ```bash
-kubectl -n labs set image deploy/bretter-backend backend=<backend-image:tag>
-kubectl -n labs set image deploy/bretter-frontend frontend=<frontend-image:tag>
+SETUP_PHASES=deploy,postdeploy ./scripts/setup.sh
 ```
 
-## Rollout verification
+4. Validate rollout and synthetic checks.
 
-```bash
-NS=labs
-kubectl -n "$NS" rollout status deploy/bretter-postgres
-kubectl -n "$NS" rollout status deploy/bretter-backend
-kubectl -n "$NS" rollout status deploy/bretter-frontend
-kubectl -n "$NS" get pods -o wide
-kubectl -n "$NS" logs deploy/bretter-backend --tail=200
-```
+## Token migration behavior
 
-Functional smoke tests:
+- Alembic `0019` migrates legacy plaintext rows in `token` and `connecttoken` to hashed storage keys.
+- Plaintext lookup fallback is removed.
+- Existing session/connect cookies remain valid after migration because backend computes deterministic storage keys from raw cookie values.
 
-1. Login as admin.
-2. Load `/admin/resources` and `/admin/alerts-errors`.
-3. Upload a small test image (or poll an existing upload task).
-4. Launch Linux VM and Windows VM.
-5. Confirm status transitions reach `Running` and console opens.
+## Rollback constraints
 
-## Database migration notes
-
-- Backend startup runs Alembic migrations.
-- On startup failures after image update, inspect backend logs first for migration errors.
-- Do not continue rollout if backend cannot complete startup and readiness.
-
-## Rollback triggers
-
-Rollback immediately if any of these persist after initial troubleshooting:
-
-- repeated backend/frontend crash loops
-- failed auth or token validation system-wide
-- VM launch failure rate is high
-- upload pipeline stuck/failed for standard test image
-
-## Fast rollback steps
-
-1. Reapply previous known-good backend/frontend image tags.
-2. Wait for rollout success.
-3. Re-run smoke tests.
-4. Keep upgraded artifacts for postmortem, but restore stable service first.
-
-```bash
-kubectl -n labs set image deploy/bretter-backend backend=<previous-backend-image:tag>
-kubectl -n labs set image deploy/bretter-frontend frontend=<previous-frontend-image:tag>
-kubectl -n labs rollout status deploy/bretter-backend
-kubectl -n labs rollout status deploy/bretter-frontend
-```
-
-## Post-change record
-
-Record each change window with:
-
-- old/new image tags
-- exact start/end time (UTC)
-- validation checklist result
-- rollback yes/no and reason
+- `0019` is non-reversible; hashed token values cannot be reconstructed to plaintext.
+- For rollback across schema boundaries, restore from pre-upgrade DB backup.
+- Prefer forward-fix deployments where possible.
 
 ## Related pages
 
+- [Post-Deploy Validation SOP](Post-Deploy-Validation-SOP)
 - [Operations Runbook](Operations-Runbook)
-- [Backup and Restore](Backup-and-Restore)
-- [Troubleshooting](Troubleshooting)
+- [Error Catalog](Error-Catalog)

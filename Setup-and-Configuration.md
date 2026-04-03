@@ -137,7 +137,7 @@ Monitoring/ops:
 - `ALERTMANAGER_ROUTE_GROUP_BY`, `ALERTMANAGER_ROUTE_GROUP_WAIT`, `ALERTMANAGER_ROUTE_GROUP_INTERVAL`, `ALERTMANAGER_ROUTE_REPEAT_INTERVAL`
 - `ALERTMANAGER_WEBHOOK_RECEIVER_ENABLED`
 - `ALERTMANAGER_WEBHOOK_SECRET_NAME`, `ALERTMANAGER_WEBHOOK_SECRET_KEY`
-- `ALERTMANAGER_WEBHOOK_MATCHERS`
+- `ALERTMANAGER_WEBHOOK_MATCHERS` (default `severity="critical"`; keep paging high-signal)
 - `ENABLE_KUBELET_SERVING_CSR_AUTOAPPROVAL`
 - `KUBELET_SERVING_CSR_AUTOAPPROVAL_SCHEDULE`
 - `RUN_POST_DEPLOY_API_HEALTH_CHECK`
@@ -160,7 +160,7 @@ Monitoring/ops:
 - `POSTGRES_BACKUP_PVC_NAME`, `POSTGRES_BACKUP_PVC_SIZE`
 - `POSTGRES_BACKUP_STORAGE_CLASS`, `POSTGRES_BACKUP_MOUNT_PATH`
 - `POSTGRES_BACKUP_IMAGE`
-- `ENABLE_POSTGRES_BACKUP_REPLICATION`
+- `ENABLE_POSTGRES_BACKUP_REPLICATION` (recommended for production DR; optional)
 - `POSTGRES_BACKUP_REPLICATION_SCHEDULE`
 - `POSTGRES_BACKUP_REPLICATION_BUCKET`, `POSTGRES_BACKUP_REPLICATION_PREFIX`
 - `POSTGRES_BACKUP_REPLICATION_REGION`, `POSTGRES_BACKUP_REPLICATION_ENDPOINT`
@@ -227,12 +227,13 @@ ENABLE_MONITORING=1 \
 - `/admin/settings/appearance`: theme, contrast targets, background upload, font sizing
 - `/admin/settings/sso`: SSO provider config
 - `/admin/settings/ldap`: LDAP bind/search settings
-- `/admin/scaling-quotas`: namespace quota controls for lab count/cpu/ram/storage/idle cap
+- `/admin/settings/namespaces`: managed namespace controls (quota, limits, idle cap, upload cap, namespace lifecycle)
+  - legacy aliases `/admin/scaling-quotas` and `/admin/team-quotas` route to the same namespace settings page
 
 ## Notes
 
 - Runtime settings keeps detailed env/runtime values read-only, while exposing writable global concurrency and idle-timeout controls.
-- The default deployment posture is single-cluster with multiple nodes; multi-cluster controls are optional advanced operations documented separately.
+- The default deployment posture is single-cluster with multiple nodes.
 - `ADMIN_BOOTSTRAP_PASSWORD` is only used when no admin user exists; generated random bootstrap secret is one-time and force-reset on first login.
 - Backend startup is fail-fast if no admin user exists and `ADMIN_BOOTSTRAP_PASSWORD` is empty.
 - By default, setup prunes `BLABS_ADMIN_DEFAULT_PASSWORD` from the backend deployment after rollout to avoid long-lived bootstrap secrets in pod specs.
@@ -256,6 +257,7 @@ ENABLE_MONITORING=1 \
 - Use `python3 scripts/validate_production_profile.py --strict -f deploy/helm/values-production.yaml` before production rollouts (add additional `-f <site-values>.yaml` overlays when used).
 - Use `NAMESPACE=labs ./scripts/deploy_preflight.sh` before rollout to enforce merged-values validation, secret wiring, and per-node image pullability.
 - `postdeploy` now runs `scripts/production_go_live_proof.sh` automatically when `RUN_PRODUCTION_GO_LIVE_PROOF=1` (default in production profile).
+- In go-live proof, `RUN_CRD_OPERATOR_CANARY=auto` runs LabInstance canary only when `bretter-labinstance-operator` is present/ready; use `RUN_CRD_OPERATOR_CANARY=1` to force strict canary gating.
 - `postdeploy` also runs a runner image startup smoke pod by default (`RUN_POST_DEPLOY_RUNNER_SMOKE_CHECK=1`).
 - Production metrics-server should run with `METRICS_SERVER_INSECURE_TLS=0`; use kubelet serving certs with valid SANs (the setup-installed CSR approver helps with future kubelet-serving cert rotation).
 - Post-deploy API smoke validation now checks `https://<NODE_EXTERNAL_HOST>:30073/api/health` (or `http://...` when `PUBLIC_SCHEME=http`).

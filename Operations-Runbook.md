@@ -1,6 +1,6 @@
 # Operations Runbook
 
-Last reviewed: March 20, 2026.
+Last reviewed: April 2, 2026.
 
 ## Production pre-rollout gate
 
@@ -39,6 +39,14 @@ kubectl -n labs logs deploy/bretter-backend --tail=200
 kubectl -n labs logs deploy/bretter-frontend --tail=200
 ```
 
+One-command websocket/connect diagnostics:
+
+```bash
+NAMESPACE=labs ./scripts/diagnose_connectivity.sh
+```
+
+This captures websocket metrics (`blabs_ws_proxy_*`), backend websocket log sample, and monitoring rule wiring in one reportable pass.
+
 Bootstrap env pruning check (after first bootstrap rollout):
 
 ```bash
@@ -70,7 +78,7 @@ kubectl -n labs get secret bretter-userflow-slo-api-auth -o go-template='{{index
 
 Expected: each command prints a value greater than `0`.
 
-If off-cluster backup replication is enabled:
+If off-cluster backup replication is enabled, verify the CronJob and secret wiring:
 
 ```bash
 kubectl -n labs get cronjob bretter-postgres-backup-replication
@@ -146,6 +154,8 @@ kubectl -n labs get pods -o wide
 
 ## Operator/CRD checks (when `ORCHESTRATION_BACKEND=dual|crd`)
 
+If you are not running the external LabInstance operator deployment, keep these checks for incident triage only and rely on the automatic go-live canary skip behavior (`RUN_CRD_OPERATOR_CANARY=auto`).
+
 Controller health:
 
 ```bash
@@ -166,6 +176,12 @@ Canary lifecycle test:
 ```bash
 NAMESPACE=labs CRD_CANARY_TEMPLATE_ID=<template-id> ./scripts/crd_canary_labinstance.sh
 ```
+
+Go-live proof canary behavior:
+
+- `RUN_CRD_OPERATOR_CANARY=auto`: run canary only when `bretter-labinstance-operator` exists and is ready.
+- `RUN_CRD_OPERATOR_CANARY=1`: strict mode; fail if the operator is missing/unready.
+- `RUN_CRD_OPERATOR_CANARY=0`: always skip canary.
 
 ## Pre-deploy gate
 
@@ -262,7 +278,7 @@ Manual trigger in GitHub Actions:
 
 ## Go-live proof artifact
 
-Generate and archive a single report covering rollout, production env checks, runtime/signature secret wiring, bootstrap pruning, and API health:
+Generate and archive a single report covering rollout, production env checks, runtime/signature secret wiring, tenant namespace baseline object checks (quota/limits/netpol), bootstrap pruning, and API health:
 
 ```bash
 NAMESPACE=labs ./scripts/production_go_live_proof.sh
@@ -292,6 +308,7 @@ Staging failure-drill workflow:
 Production deploy + drift workflows:
 
 - `.github/workflows/deploy-production.yml` deploys digest-pinned production values and runs go-live proof + drift check.
+- `.github/workflows/promote-staging-to-production.yml` enforces staging preflight + staging go-live proof before production deployment.
 - `.github/workflows/config-drift-check.yml` runs scheduled/manual live-vs-rendered drift checks using `scripts/check_live_config_drift.py`.
 
 Tenant isolation impersonation smoke:
@@ -374,15 +391,15 @@ kubectl -n labs get limitrange bretter-default-container-limits -o yaml
 
 Admin UI checks:
 
-- `/admin/scaling-quotas` should load available namespaces.
-- `/admin/scaling-quotas` should allow team+namespace quota rows (not only `default`).
+- `/admin/settings/namespaces` should load available namespaces and limits.
+- Legacy aliases `/admin/scaling-quotas` and `/admin/team-quotas` should route to the same namespace settings page.
 - Quota changes should apply to both VM and container starts.
 - When hit, users should receive quota detail (HTTP 429) or queued reason.
 - `/admin/audit-events` should show recent admin mutations for templates/images/quotas/settings.
 
 ## Tenant namespace bootstrap
 
-Bootstrap per-team namespace guardrails:
+Bootstrap tenant namespace guardrails:
 
 ```bash
 TEAM=physics TEAM_NAMESPACE_PREFIX=labs-team- ./scripts/bootstrap_team_namespace.sh
@@ -394,6 +411,19 @@ Verify:
 kubectl get ns labs-team-physics --show-labels
 kubectl -n labs-team-physics get resourcequota bretter-tenant-quota
 kubectl -n labs-team-physics get networkpolicy
+```
+
+Managed namespace lifecycle operations:
+
+- Observability endpoint: `GET /admin/settings/namespaces/observability`
+- Ordered cleanup endpoint: `POST /admin/settings/namespaces/{namespace}/decommission`
+- Compatibility delete endpoint: `DELETE /admin/settings/namespaces/{namespace}`
+
+Namespace configuration backup/restore:
+
+```bash
+PYTHONPATH=backend python3 scripts/namespace_config_backup.py export --output backups/namespaces-$(date +%Y%m%d).json
+PYTHONPATH=backend python3 scripts/namespace_config_backup.py import --input backups/namespaces-YYYYMMDD.json --dry-run
 ```
 
 ## Common incidents and triage
@@ -490,7 +520,7 @@ Typical causes:
 
 - Node resource pressure (CPU/memory/disk)
 - PVC/storage class scheduling failure
-- Namespace/team quota limits
+- Namespace quota limits
 
 ### Token/session auth failures (`invalid token`, `session expired`, repeated login loops)
 
